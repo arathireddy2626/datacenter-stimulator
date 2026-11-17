@@ -1466,6 +1466,25 @@ button.pt-sn:disabled {
 .pt-row2 .pt-pill {
   margin-left: auto;
 }
+.pt-info-btn {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid var(--accent);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--accent);
+  font: 600 0.78rem Georgia, serif;
+  cursor: pointer;
+}
+.pt-info-btn:hover {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.pt-info-sheet {
+  display: block;
+  width: min(620px, 100%);
+}
 .pt-row2.warning .pt-nm {
   color: var(--warn);
 }

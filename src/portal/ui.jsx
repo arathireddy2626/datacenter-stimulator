@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Moon, Sun } from 'lucide-react';
 import { FAIL } from './data';
+import EquipmentInfoModal from './EquipmentInfoModal';
 
 const SEV = {
   normal: ['●', 'Normal'],
@@ -117,6 +118,7 @@ const matches = (e, q) =>
 function Row({ e, m, tickets, depth, q, onlyProblems }) {
   const status = worst(e, m);
   const [open, setOpen] = useState(status !== 'normal' && e.children.length > 0);
+  const [infoOpen, setInfoOpen] = useState(false);
   if ((q && !matches(e, q)) || (onlyProblems && status === 'normal')) return null;
   const kids = e.children.filter((c) => (!q || matches(c, q)) && (!onlyProblems || worst(c, m) !== 'normal'));
   const expanded = open || Boolean(q) || onlyProblems;
@@ -136,6 +138,14 @@ function Row({ e, m, tickets, depth, q, onlyProblems }) {
           <span className="pt-tw" />
         )}
         <span className="pt-nm">{e.name}</span>
+        <button
+          className="pt-info-btn"
+          aria-label={`Information about ${e.name}`}
+          title={`Information about ${e.name}`}
+          onClick={() => setInfoOpen(true)}
+        >
+          i
+        </button>
         {e.children.length > 0 && <span className="pt-sub">{e.children.length} parts</span>}
         <span className="pt-row2-tags">
           {tickets
@@ -163,6 +173,7 @@ function Row({ e, m, tickets, depth, q, onlyProblems }) {
           ))}
         </ul>
       )}
+      {infoOpen && <EquipmentInfoModal node={e} status={status} onClose={() => setInfoOpen(false)} />}
     </li>
   );
 }
