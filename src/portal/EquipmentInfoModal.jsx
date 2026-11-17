@@ -1,8 +1,8 @@
 import { useEffect } from 'react';
-import { INFO } from './equipInfo';
+import { AREA_INFO, INFO } from './equipInfo';
 
 export default function EquipmentInfoModal({ node, status, onClose }) {
-  const info = INFO[node.kind];
+  const info = AREA_INFO[node.id] || INFO[node.kind];
 
   useEffect(() => {
     const onKey = (event) => event.key === 'Escape' && onClose();

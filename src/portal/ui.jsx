@@ -183,6 +183,7 @@ export function EquipTree({ nodes, tickets }) {
   const m = alarmMap(tickets);
   const [query, setQuery] = useState('');
   const [onlyProblems, setOnlyProblems] = useState(false);
+  const [infoNode, setInfoNode] = useState(null);
   const q = query.trim().toLowerCase();
   const counts = { normal: 0, warning: 0, critical: 0 };
   const count = (e) => {
@@ -231,6 +232,14 @@ export function EquipTree({ nodes, tickets }) {
             <section key={g.id} className={`pt-eqcard ${worst(g, m)}`}>
               <header>
                 <h4>{g.name}</h4>
+                <button
+                  className="pt-info-btn"
+                  aria-label={`Information about ${g.name}`}
+                  title={`Information about ${g.name}`}
+                  onClick={() => setInfoNode(g)}
+                >
+                  i
+                </button>
                 <Pill s={worst(g, m)} />
               </header>
               <ul className="pt-tree">
@@ -241,6 +250,13 @@ export function EquipTree({ nodes, tickets }) {
             </section>
           ))}
         </div>
+      )}
+      {infoNode && (
+        <EquipmentInfoModal
+          node={infoNode}
+          status={worst(infoNode, m)}
+          onClose={() => setInfoNode(null)}
+        />
       )}
     </div>
   );
