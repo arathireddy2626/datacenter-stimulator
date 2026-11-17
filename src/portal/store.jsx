@@ -17,7 +17,7 @@ import { syncCatalog } from './catalog';
 import { DEFAULT_TOPOLOGY } from './power';
 
 const KEY = 'equnix-v5';
-const DEMO_DATA_VERSION = 5;
+const DEMO_DATA_VERSION = 6;
 const TOPOLOGY_LAYOUT_VERSION = 2;
 const load = () => {
   try {

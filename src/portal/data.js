@@ -217,6 +217,10 @@ export const DEMO_TICKETS = [
   { id: 'TKT-DEMO-4', by: 'u5', groupId: 'g4', at: demoScenarioAt - 10800000, equipId: 'PDU-B1', failId: 'f11' },
   { id: 'TKT-DEMO-5', by: 'u6', groupId: 'g5', at: demoScenarioAt - 14400000, equipId: 'RACK-2', failId: 'f12' },
   { id: 'TKT-DEMO-6', by: 'u7', groupId: 'g6', at: demoScenarioAt - 18000000, equipId: 'GEN-A1', failId: 'f5' },
+  { id: 'TKT-DEMO-7', by: 'u8', groupId: 'g7', at: demoScenarioAt - 21600000, equipId: 'UPS-B2', failId: 'f7' },
+  { id: 'TKT-DEMO-8', by: 'u12', groupId: 'g8', at: demoScenarioAt - 25200000, equipId: 'RACK-1', failId: 'f13' },
+  { id: 'TKT-DEMO-9', by: 'u10', groupId: 'g6', at: demoScenarioAt - 28800000, equipId: 'MSB-A', failId: 'f10' },
+  { id: 'TKT-DEMO-10', by: 'u11', groupId: 'g7', at: demoScenarioAt - 32400000, equipId: 'GEN-B1', failId: 'f4' },
 ];
 
 export const DEMO_RESPONSES = {
