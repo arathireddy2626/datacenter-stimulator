@@ -133,6 +133,10 @@
   max-width: 1400px;
   margin: 0 auto;
 }
+.pt-main:has(.pt-designer) {
+  width: calc(100vw - 40px);
+  max-width: none;
+}
 .pt-h {
   margin-bottom: 16px !important;
   font-size: 1.6rem;
@@ -1663,8 +1667,9 @@ button.pt-sn:disabled {
 @media (max-width: 600px) { .pt-3dwrap { height: 380px; } }
 
 /* ---- topology designer layout: catalog on the left, grid on the right ---- */
-.pt-designer { display: grid; grid-template-columns: 320px 1fr; gap: 16px; align-items: start; }
+.pt-designer { display: grid; grid-template-columns: minmax(260px, 300px) minmax(0, 1fr); gap: 16px; align-items: start; width: 100%; }
 .pt-catalog, .pt-blueprint { position: relative; padding: 16px; border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line)); border-radius: 10px; background: var(--surface); box-shadow: var(--shadow); }
+.pt-blueprint { min-width: 0; }
 .pt-cat-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
 .pt-cat-head h3 { margin: 0; }
 .pt-hint { color: var(--accent); font-size: 0.85rem; }

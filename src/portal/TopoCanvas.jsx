@@ -23,8 +23,8 @@ import { MiniCube } from './Equip3D';
 
 export const W = 900,
   H = 460,
-  NW = 130,
-  NH = 96;
+  NW = 112,
+  NH = 72;
 export const labelOf = (key) => KIND_LABELS[key] || INFO[key]?.title || key;
 
 const ICONS = {

@@ -14,6 +14,7 @@ import { DEFAULT_TOPOLOGY } from './power';
 
 const KEY = 'equnix-v5';
 const DEMO_DATA_VERSION = 3;
+const TOPOLOGY_LAYOUT_VERSION = 2;
 const load = () => {
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
@@ -211,6 +212,13 @@ function migrate(s) {
   if (!s.seededDefault) {
     s.topologies = [DEFAULT_TOPOLOGY, ...s.topologies];
     s.seededDefault = true;
+  }
+  if (s.topologyLayoutVersion !== TOPOLOGY_LAYOUT_VERSION) {
+    s.topologies = [
+      DEFAULT_TOPOLOGY,
+      ...s.topologies.filter((topology) => topology.id !== DEFAULT_TOPOLOGY.id),
+    ];
+    s.topologyLayoutVersion = TOPOLOGY_LAYOUT_VERSION;
   }
   return s;
 }

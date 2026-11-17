@@ -64,16 +64,16 @@ function buildDefaultTopology() {
     ['A', 8],
     ['B', 238],
   ].forEach(([s, y]) => {
-    add(`UTIL-${s}`, 'util', 4, y);
-    add(`MV-${s}`, 'mv', 128, y);
-    add(`ATS-${s}`, 'ats', 252, y);
-    add(`MSB-${s}`, 'msb', 376, y);
-    add(`UPS-${s}1`, 'ups', 500, y);
-    add(`PDU-${s}1`, 'pdu', 624, y);
-    add(`GEN-${s}1`, 'gen', 252, y + 100);
-    add(`GEN-${s}2`, 'gen', 376, y + 100);
-    add(`UPS-${s}2`, 'ups', 500, y + 100);
-    add(`PDU-${s}2`, 'pdu', 624, y + 100);
+    add(`UTIL-${s}`, 'util', 4, y + 12);
+    add(`MV-${s}`, 'mv', 125, y + 12);
+    add(`ATS-${s}`, 'ats', 246, y + 12);
+    add(`MSB-${s}`, 'msb', 367, y + 12);
+    add(`UPS-${s}1`, 'ups', 488, y + 12);
+    add(`PDU-${s}1`, 'pdu', 609, y + 12);
+    add(`GEN-${s}1`, 'gen', 246, y + 112);
+    add(`GEN-${s}2`, 'gen', 367, y + 112);
+    add(`UPS-${s}2`, 'ups', 488, y + 112);
+    add(`PDU-${s}2`, 'pdu', 609, y + 112);
     link(`UTIL-${s}`, `MV-${s}`);
     link(`MV-${s}`, `ATS-${s}`);
     link(`GEN-${s}1`, `ATS-${s}`);
@@ -84,7 +84,7 @@ function buildDefaultTopology() {
     link(`UPS-${s}1`, `PDU-${s}1`);
     link(`UPS-${s}2`, `PDU-${s}2`);
   });
-  [1, 2, 3].forEach((n) => add(`RACK-${n}`, 'rack', 770, 8 + (n - 1) * 165));
+  [1, 2, 3].forEach((n) => add(`RACK-${n}`, 'rack', 770, 18 + (n - 1) * 156));
   [
     ['PDU-A1', 'RACK-1'],
     ['PDU-B1', 'RACK-1'],
