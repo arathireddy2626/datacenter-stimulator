@@ -145,7 +145,10 @@ function baseReduce(s, a) {
     case 'grade':
       return {
         ...s,
-        resp: { ...s.resp, [a.key]: { ...s.resp[a.key], score: a.score, fb: a.fb } },
+        resp: {
+          ...s.resp,
+          [a.key]: { ...s.resp[a.key], score: a.score, fb: a.fb, gradedBy: a.by },
+        },
       };
     case 'user':
       return {

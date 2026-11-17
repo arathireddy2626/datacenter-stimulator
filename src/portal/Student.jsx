@@ -16,6 +16,8 @@ function Alarm({ t, sid, r, d }) {
   const [action, setAction] = useState(r?.action || ACTIONS[0]);
   const [text, setText] = useState(r?.text || '');
   const graded = r?.score != null;
+  const [s] = useStore();
+  const grader = s.users.find((u) => u.id === r?.gradedBy)?.name;
   return (
     <article className={`pt-panel pt-card ${f.sev}`}>
       <header>
@@ -25,7 +27,7 @@ function Alarm({ t, sid, r, d }) {
       </header>
       {graded && (
         <p className="pt-score">
-          Graded {r.score}/10{r.fb ? `: ${r.fb}` : ''}
+          Graded {r.score}/10{grader ? ` by ${grader}` : ''}{r.fb ? `: ${r.fb}` : ''}
         </p>
       )}
       <div className="pt-field">

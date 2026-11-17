@@ -248,10 +248,10 @@ export const DEMO_RESPONSES = {
 };
 
 export const DEMO_GRADES = {
-  'TKT-DEMO-1:u15': { score: 9, fb: 'Good sequence and clear verification. Add an explicit facilities notification next time.' },
-  'TKT-DEMO-1:u16': { score: 7, fb: 'Good escalation. Include the ATS emergency-source confirmation in the written response.' },
-  'TKT-DEMO-2:u20': { score: 8, fb: 'Strong safety-first response. Document the controller state before escalation.' },
-  'TKT-DEMO-3:u25': { score: 8, fb: 'Good runtime awareness. Include the estimated minutes remaining.' },
+  'TKT-DEMO-1:u15': { score: 9, fb: 'Good sequence and clear verification. Add an explicit facilities notification next time.', gradedBy: 'u2' },
+  'TKT-DEMO-1:u16': { score: 7, fb: 'Good escalation. Include the ATS emergency-source confirmation in the written response.', gradedBy: 'u2' },
+  'TKT-DEMO-2:u20': { score: 8, fb: 'Strong safety-first response. Document the controller state before escalation.', gradedBy: 'u3' },
+  'TKT-DEMO-3:u25': { score: 8, fb: 'Good runtime awareness. Include the estimated minutes remaining.', gradedBy: 'u4' },
 };
 
 export const DEMO_DIAGRAM_ACTIONS = {

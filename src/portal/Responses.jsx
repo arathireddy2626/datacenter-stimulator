@@ -78,6 +78,7 @@ export default function Responses({ me, can, studs, tk, s, d, Card }) {
               d={d}
               canGrade={can(t)}
               handler={name(t.by)}
+              grader={me}
             />
           ))
         )}

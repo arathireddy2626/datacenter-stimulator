@@ -132,7 +132,7 @@ function Scenario({ by, tk, groups, d }) {
   );
 }
 
-function GradeCard({ t, k, r, d, canGrade = true, handler }) {
+function GradeCard({ t, k, r, d, canGrade = true, handler, grader }) {
   const [state] = useStore();
   const log = (state.acts || {})[k] || [];
   const labels = labelsFor(t, state.users.find((u) => u.id === t.by)?.trainingRole);
@@ -192,7 +192,9 @@ function GradeCard({ t, k, r, d, canGrade = true, handler }) {
         <button
           className="pt-btn"
           disabled={!canGrade || (!r?.action && !auto) || score === ''}
-          onClick={() => d({ t: 'grade', key: k, score: Math.max(0, Math.min(10, +score)), fb })}
+          onClick={() =>
+            d({ t: 'grade', key: k, score: Math.max(0, Math.min(10, +score)), fb, by: grader })
+          }
         >
           {r?.score != null ? 'Update grade' : 'Save grade'}
         </button>
