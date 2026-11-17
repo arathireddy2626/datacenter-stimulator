@@ -17,7 +17,7 @@ import { syncCatalog } from './catalog';
 import { DEFAULT_TOPOLOGY } from './power';
 
 const KEY = 'equnix-v5';
-const DEMO_DATA_VERSION = 6;
+const DEMO_DATA_VERSION = 7;
 const TOPOLOGY_LAYOUT_VERSION = 2;
 const load = () => {
   try {
@@ -224,6 +224,36 @@ function migrate(s) {
         actions.map((action) => ({ ...action })),
       ]),
     );
+    const seededActivity = [
+      ...s.tickets.map((ticket) => ({
+        id: `demo-launch-${ticket.id}`,
+        at: ticket.at,
+        uid: ticket.by,
+        type: 'launch',
+        detail: `Launched ${ticket.failId} alarm on ${ticket.equipId} for ${s.groups.find((g) => g.id === ticket.groupId)?.name || 'group'}`,
+      })),
+      ...Object.entries(DEMO_RESPONSES).map(([key, response]) => {
+        const [ticketId, studentId] = key.split(':');
+        return {
+          id: `demo-response-${key}`,
+          at: response.at,
+          uid: studentId,
+          type: 'response',
+          detail: `Submitted a response for ${ticketId}: ${response.action}`,
+        };
+      }),
+      ...Object.entries(DEMO_DIAGRAM_ACTIONS).flatMap(([key, actions]) => {
+        const [ticketId, studentId] = key.split(':');
+        return actions.map((action, index) => ({
+          id: `demo-action-${key}-${index}`,
+          at: action.at,
+          uid: studentId,
+          type: 'action',
+          detail: `${SIM_ACTIONS[action.id] || action.id} (${ticketId})`,
+        }));
+      }),
+    ];
+    s.activity = seededActivity.sort((a, b) => b.at - a.at);
     s.demoDataVersion = DEMO_DATA_VERSION;
   }
   s.requests = s.requests || [];

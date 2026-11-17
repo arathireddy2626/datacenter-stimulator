@@ -17,12 +17,23 @@ export default function Activity({ users, activity }) {
   const byId = Object.fromEntries(users.map((u) => [u.id, u]));
   const mine = activity.filter((a) => byId[a.uid]);
   const q = query.trim().toLowerCase();
+  const personMatches = (u) =>
+    !q || [u.name, u.username, u.email, u.role].join(' ').toLowerCase().includes(q);
   const visibleUsers = users.filter(
-    (u) => !q || [u.name, u.username, u.email, u.role].join(' ').toLowerCase().includes(q),
+    (u) => personMatches(u) || !users.some(personMatches),
   );
-  const visibleIds = new Set(visibleUsers.map((u) => u.id));
   const rows = mine
-    .filter((a) => (who === 'all' || a.uid === who) && visibleIds.has(a.uid))
+    .filter((a) => {
+      if (who !== 'all' && a.uid !== who) return false;
+      const person = byId[a.uid];
+      const localDate = new Date(a.at).toLocaleString();
+      const isoDate = new Date(a.at).toISOString();
+      const event = TYPES[a.type] || a.type;
+      const searchable = [person.name, person.username, person.email, person.role, event, a.type, a.detail, localDate, isoDate]
+        .join(' ')
+        .toLowerCase();
+      return searchable.includes(q);
+    })
     .slice(0, 200);
 
   const summary = (u) => {
@@ -77,8 +88,8 @@ export default function Activity({ users, activity }) {
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search people or roles"
-            aria-label="Search people or roles"
+            placeholder="Search people, events, date or time"
+            aria-label="Search people, events, date or time"
           />
           <select value={who} onChange={(e) => setWho(e.target.value)} aria-label="Filter by person">
             <option value="all">Everyone</option>
