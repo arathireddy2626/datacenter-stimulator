@@ -209,6 +209,71 @@ export const DEMO_OUTBOX = [
   },
 ];
 
+const demoScenarioAt = Date.UTC(2026, 10, 17, 8, 30);
+export const DEMO_TICKETS = [
+  { id: 'TKT-DEMO-1', by: 'u2', groupId: 'g1', at: demoScenarioAt, equipId: 'UTIL-A', failId: 'f1' },
+  { id: 'TKT-DEMO-2', by: 'u3', groupId: 'g2', at: demoScenarioAt - 3600000, equipId: 'ATS-B', failId: 'f3' },
+  { id: 'TKT-DEMO-3', by: 'u4', groupId: 'g3', at: demoScenarioAt - 7200000, equipId: 'UPS-A1', failId: 'f6' },
+  { id: 'TKT-DEMO-4', by: 'u5', groupId: 'g4', at: demoScenarioAt - 10800000, equipId: 'PDU-B1', failId: 'f11' },
+  { id: 'TKT-DEMO-5', by: 'u6', groupId: 'g5', at: demoScenarioAt - 14400000, equipId: 'RACK-2', failId: 'f12' },
+  { id: 'TKT-DEMO-6', by: 'u7', groupId: 'g6', at: demoScenarioAt - 18000000, equipId: 'GEN-A1', failId: 'f5' },
+];
+
+export const DEMO_RESPONSES = {
+  'TKT-DEMO-1:u15': {
+    action: 'Transfer or shed load',
+    text: 'I acknowledged the utility outage, confirmed the generator was available, and transferred the ATS to the emergency source before checking the downstream load.',
+    at: demoScenarioAt + 420000,
+  },
+  'TKT-DEMO-1:u16': {
+    action: 'Verify on site',
+    text: 'I verified the utility feed and ATS indication on site, then escalated the outage to the shift lead for the generator transfer.',
+    at: demoScenarioAt + 600000,
+  },
+  'TKT-DEMO-2:u20': {
+    action: 'Verify on site',
+    text: 'I checked the ATS controller and confirmed that the transfer had failed. I kept the load stable and escalated to the engineer.',
+    at: demoScenarioAt - 3180000,
+  },
+  'TKT-DEMO-3:u25': {
+    action: 'Acknowledge and monitor',
+    text: 'I acknowledged the UPS battery alarm, checked the remaining runtime, and prepared the team for a generator transfer.',
+    at: demoScenarioAt - 6900000,
+  },
+  'TKT-DEMO-4:u31': {
+    action: 'Start or reset equipment',
+    text: 'I inspected the downstream PDU breaker and confirmed the circuit fault before requesting a controlled reset.',
+    at: demoScenarioAt - 10500000,
+  },
+};
+
+export const DEMO_GRADES = {
+  'TKT-DEMO-1:u15': { score: 9, fb: 'Good sequence and clear verification. Add an explicit facilities notification next time.' },
+  'TKT-DEMO-1:u16': { score: 7, fb: 'Good escalation. Include the ATS emergency-source confirmation in the written response.' },
+  'TKT-DEMO-2:u20': { score: 8, fb: 'Strong safety-first response. Document the controller state before escalation.' },
+  'TKT-DEMO-3:u25': { score: 8, fb: 'Good runtime awareness. Include the estimated minutes remaining.' },
+};
+
+export const DEMO_DIAGRAM_ACTIONS = {
+  'TKT-DEMO-1:u15': [
+    { id: 'ack', at: demoScenarioAt + 90000 },
+    { id: 'diagnose', note: 'utility', at: demoScenarioAt + 150000 },
+    { id: 'startGen', at: demoScenarioAt + 240000 },
+    { id: 'transfer', at: demoScenarioAt + 360000 },
+    { id: 'escalate', at: demoScenarioAt + 400000 },
+  ],
+  'TKT-DEMO-1:u16': [
+    { id: 'ack', at: demoScenarioAt + 180000 },
+    { id: 'diagnose', note: 'utility', at: demoScenarioAt + 300000 },
+    { id: 'escalate', at: demoScenarioAt + 480000 },
+  ],
+  'TKT-DEMO-2:u20': [
+    { id: 'ack', at: demoScenarioAt - 3420000 },
+    { id: 'inspect', at: demoScenarioAt - 3300000 },
+    { id: 'escalate', at: demoScenarioAt - 3180000 },
+  ],
+};
+
 const n = (id, name, kind, children = []) => ({ id, name, kind, children });
 const ups = (s, i) => {
   const k = `${s}${i}`;

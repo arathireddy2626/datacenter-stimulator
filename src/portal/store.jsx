@@ -1,8 +1,12 @@
 import { createContext, useContext, useEffect, useReducer } from 'react';
 import {
   DEFAULT_FAILURES,
+  DEMO_DIAGRAM_ACTIONS,
+  DEMO_GRADES,
   DEMO_OUTBOX,
+  DEMO_RESPONSES,
   DEMO_REQUESTS,
+  DEMO_TICKETS,
   FAIL,
   FAILURES,
   GROUPS,
@@ -13,7 +17,7 @@ import { syncCatalog } from './catalog';
 import { DEFAULT_TOPOLOGY } from './power';
 
 const KEY = 'equnix-v5';
-const DEMO_DATA_VERSION = 3;
+const DEMO_DATA_VERSION = 4;
 const TOPOLOGY_LAYOUT_VERSION = 2;
 const load = () => {
   try {
@@ -204,6 +208,19 @@ function migrate(s) {
     s.groups = GROUPS.map((g) => ({ ...g, instructorIds: [...g.instructorIds], studentIds: [...g.studentIds] }));
     s.requests = DEMO_REQUESTS.map((request) => ({ ...request }));
     s.outbox = DEMO_OUTBOX.map((mail) => ({ ...mail }));
+    s.tickets = DEMO_TICKETS.map((ticket) => ({ ...ticket }));
+    s.resp = Object.fromEntries(
+      Object.entries(DEMO_RESPONSES).map(([key, response]) => [
+        key,
+        { ...response, ...(DEMO_GRADES[key] || {}) },
+      ]),
+    );
+    s.acts = Object.fromEntries(
+      Object.entries(DEMO_DIAGRAM_ACTIONS).map(([key, actions]) => [
+        key,
+        actions.map((action) => ({ ...action })),
+      ]),
+    );
     s.demoDataVersion = DEMO_DATA_VERSION;
   }
   s.requests = s.requests || [];
