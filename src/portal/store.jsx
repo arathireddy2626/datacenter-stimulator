@@ -206,6 +206,7 @@ function reduce(s, a) {
 
 // Brings saved data from older versions up to date: new lists, and the original power design as the default topology.
 function migrate(s) {
+  s.users = (s.users || []).map(({ password, ...user }) => user);
   if (s.demoDataVersion !== DEMO_DATA_VERSION) {
     s.users = USERS.map((u) => ({ ...u }));
     s.groups = GROUPS.map((g) => ({ ...g, instructorIds: [...g.instructorIds], studentIds: [...g.studentIds] }));

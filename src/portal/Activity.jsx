@@ -13,12 +13,14 @@ const TYPES = {
 
 export default function Activity({ users, activity }) {
   const [who, setWho] = useState('all');
-  const [query, setQuery] = useState('');
+  const [personQuery, setPersonQuery] = useState('');
+  const [dateQuery, setDateQuery] = useState('');
   const byId = Object.fromEntries(users.map((u) => [u.id, u]));
   const mine = activity.filter((a) => byId[a.uid]);
-  const q = query.trim().toLowerCase();
+  const personQ = personQuery.trim().toLowerCase();
+  const dateQ = dateQuery.trim().toLowerCase();
   const personMatches = (u) =>
-    !q || [u.name, u.username, u.email, u.role].join(' ').toLowerCase().includes(q);
+    !personQ || [u.name, u.username, u.email, u.role].join(' ').toLowerCase().includes(personQ);
   const visibleUsers = users.filter(
     (u) => personMatches(u) || !users.some(personMatches),
   );
@@ -28,11 +30,9 @@ export default function Activity({ users, activity }) {
       const person = byId[a.uid];
       const localDate = new Date(a.at).toLocaleString();
       const isoDate = new Date(a.at).toISOString();
-      const event = TYPES[a.type] || a.type;
-      const searchable = [person.name, person.username, person.email, person.role, event, a.type, a.detail, localDate, isoDate]
-        .join(' ')
-        .toLowerCase();
-      return searchable.includes(q);
+      const personText = [person.name, person.username, person.email, person.role].join(' ').toLowerCase();
+      const dateText = [localDate, isoDate].join(' ').toLowerCase();
+      return personText.includes(personQ) && dateText.includes(dateQ);
     })
     .slice(0, 200);
 
@@ -86,10 +86,17 @@ export default function Activity({ users, activity }) {
           <h3>Every recorded movement</h3>
           <input
             type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search people, events, date or time"
-            aria-label="Search people, events, date or time"
+            value={personQuery}
+            onChange={(e) => setPersonQuery(e.target.value)}
+            placeholder="Search a person"
+            aria-label="Search a person"
+          />
+          <input
+            type="search"
+            value={dateQuery}
+            onChange={(e) => setDateQuery(e.target.value)}
+            placeholder="Search date or time"
+            aria-label="Search date or time"
           />
           <select value={who} onChange={(e) => setWho(e.target.value)} aria-label="Filter by person">
             <option value="all">Everyone</option>

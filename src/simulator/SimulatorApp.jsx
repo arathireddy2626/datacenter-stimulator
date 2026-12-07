@@ -933,18 +933,23 @@ function useTick() {
   return now;
 }
 
-export default function SimulatorApp({ ticket, log = [], labels = {}, locked, onAct, onTrack }) {
+export default function SimulatorApp({ ticket, log = [], labels = {}, locked, onAct, onTrack, user }) {
   const [s, dispatch] = useStore();
   const [picked, setPicked] = useWrapState(null);
   const [view, setView] = useWrapState('main');
   const published = (s.topologies || []).filter((t) => t.published);
   const host = useWrapRef(null);
   const now = useTick();
-  const uid = sessionStorage.getItem('equnix-session');
-  const me = s.users.find((u) => u.id === uid);
+  const uid = user?.id || sessionStorage.getItem('equnix-session');
+  const me = user || s.users.find((u) => u.id === uid);
   const myGroups = groupsOf(s, uid).map((g) => g.id);
   const seeAll = !me || !['student', 'instructor'].includes(me.role);
-  const tickets = ticket ? [ticket] : s.tickets.filter((t) => seeAll || myGroups.includes(t.groupId));
+  const tickets = ticket
+    ? [ticket]
+    : s.tickets.filter((t) => {
+        if (me?.role === 'instructor') return t.by === uid;
+        return seeAll || myGroups.includes(t.groupId);
+      });
   const logFor = (t) => {
     if (ticket) return log;
     return me?.role === 'student' ? (s.acts || {})[t.id + ':' + uid] || [] : bestLog(s.acts, t.id);

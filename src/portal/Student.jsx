@@ -10,6 +10,7 @@ import SimulatorApp from '../simulator/SimulatorApp';
 import Wiring3D from './Wiring3D';
 import SimDiagram from './SimDiagram';
 import { isSimTicket } from './sim';
+import QuestionWorkspace from './QuestionWorkspace';
 
 function Alarm({ t, sid, r, d }) {
   const f = FAIL[t.failId];
@@ -60,7 +61,7 @@ function Alarm({ t, sid, r, d }) {
 
 export default function Student({ user }) {
   const [s, d] = useStore();
-  const [tab, setTab] = useState('alarms');
+  const [tab, setTab] = useState('questions');
   const tk = s.tickets.filter((t) => groupsOf(s, user.id).some((g) => g.id === t.groupId));
   const myRoles = [
     ...new Set(
@@ -82,21 +83,10 @@ export default function Student({ user }) {
       >
         Welcome, {user.name.split(' ')[0]}
       </Banner>
-      <div className="pt-stats">
-        <div>
-          <b>{tk.length}</b>
-          <span>Alarms raised</span>
-        </div>
-        <div>
-          <b>
-            {done}/{tk.length}
-          </b>
-          <span>Responses submitted</span>
-        </div>
-      </div>
       <Tabs
         tabs={[
           ['alarms', 'Alarms', tk.length - done || null],
+          ['questions', 'Assigned questions'],
           ['equip', 'Equipment status'],
           ['sim', 'Diagram response', tk.length || null],
           ['wire', '3D wiring'],
@@ -117,6 +107,7 @@ export default function Student({ user }) {
           ) : (
             tk.map((t) => <Alarm key={t.id} t={t} sid={user.id} r={s.resp[t.id + ':' + user.id]} d={d} />)
           )}
+          {tab === 'questions' && <QuestionWorkspace user={user} mode="student" />}
         </div>
       )}
       {tab === 'equip' && (
@@ -150,7 +141,7 @@ export default function Student({ user }) {
         </div>
       )}
       {tab === 'wire' && <Wiring3D user={user} s={s} d={d} mode="student" />}
-      {tab === 'topo' && <SimulatorApp />}
+      {tab === 'topo' && <SimulatorApp user={user} />}
     </main>
   );
 }

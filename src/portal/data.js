@@ -2,7 +2,6 @@ const demoUser = (id, name, username, role, extra = {}) => ({
   id,
   name,
   username,
-  password: role === 'instructor' ? 'teach123' : role === 'viewer' ? 'view123' : 'learn123',
   role,
   active: true,
   ...extra,

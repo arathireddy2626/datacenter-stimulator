@@ -19,6 +19,34 @@
     background 0.2s,
     color 0.2s;
 }
+@media print {
+  .pt-top,
+  .pt-tabs,
+  .pt-btn,
+  .pt-empty {
+    display: none !important;
+  }
+  .pt-root,
+  .pt-panel {
+    color: #000 !important;
+    background: #fff !important;
+    border-color: #999 !important;
+    box-shadow: none !important;
+  }
+  .pt-main {
+    max-width: none !important;
+  }
+  .pt-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  .pt-table th,
+  .pt-table td {
+    color: #000 !important;
+    border: 1px solid #999 !important;
+    overflow-wrap: anywhere;
+  }
+}
 .pt-root[data-theme='light'] {
   --bg: #eef2f7;
   --surface: #ffffff;

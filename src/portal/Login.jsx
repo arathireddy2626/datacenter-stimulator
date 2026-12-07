@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { useStore } from './store';
 import { Brand, Clock, Field, ThemeToggle } from './ui';
 import { isEmail, isPhone } from './access';
 import { ACCOUNT_ROLES } from './data';
+import { api } from './api';
 
 // Rename these to the equipment or systems you want shown on the login screen.
 const ITEMS = ['Item 1', 'Item 2', 'Item 3'];
@@ -37,7 +37,6 @@ function LiveBoard() {
 }
 
 export default function Login({ onLogin, theme, onToggle }) {
-  const [state, dispatch] = useStore();
   const [mode, setMode] = useState('signin');
   const [form, setForm] = useState({ username: '', password: '', code: '', confirm: '' });
   const [error, setError] = useState('');
@@ -55,56 +54,51 @@ export default function Login({ onLogin, theme, onToggle }) {
     setForm({ username: '', password: '', code: '', confirm: '' });
   };
 
-  const signIn = (e) => {
+  const signIn = async (e) => {
     e.preventDefault();
-    const found = state.users.find(
-      (u) => u.username === form.username.trim() && u.password === form.password,
-    );
-    if (!found) return setError('Username or password is incorrect.');
-    if (!found.active) return setError('This account is disabled. Ask an administrator to re-enable it.');
-    onLogin(found.id);
+    setError('');
+    try {
+      const result = await api('/auth/login', {
+        method: 'POST',
+        body: { username: form.username.trim(), password: form.password },
+      });
+      onLogin(result.user);
+    } catch (requestError) {
+      setError(requestError.message);
+    }
   };
 
-  const submitRequest = (e) => {
+  const submitRequest = async (e) => {
     e.preventDefault();
     const errors = {};
     const username = req.username.trim().toLowerCase();
     const email = req.email.trim().toLowerCase();
-    const pending = (state.requests || []).filter((r) => r.status === 'pending');
     if (!req.first.trim()) errors.first = 'Enter your first name.';
     if (!req.last.trim()) errors.last = 'Enter your last name.';
     if (!ACCOUNT_ROLES.some(([key]) => key === req.role)) errors.role = 'Choose the role you are requesting.';
     if (!/^[a-z0-9._-]{3,20}$/.test(username))
       errors.username = 'Use 3 to 20 letters, numbers, dots, dashes or underscores.';
-    else if (state.users.some((u) => u.username === username) || pending.some((r) => r.username === username))
-      errors.username = 'That username is taken. Try another.';
     if (!isEmail(email)) errors.email = 'Enter a valid email, like name@company.com.';
-    else if (state.users.some((u) => u.email === email) || pending.some((r) => r.email === email))
-      errors.email = 'An account or a request already uses that email.';
     if (!isPhone(req.phone.trim())) errors.phone = 'Enter 10 to 15 digits, for example +1 214 555 0123.';
     setFieldErrors(errors);
     if (Object.keys(errors).length) return;
-    dispatch({
-      t: 'request',
-      r: {
-        id: 'r' + Date.now(),
+    setError('');
+    try {
+      await api('/auth/requests', {
+        method: 'POST',
+        body: {
         first: req.first.trim(),
         last: req.last.trim(),
         username,
         email,
         phone: req.phone.trim(),
         role: req.role,
-        status: 'pending',
-        at: Date.now(),
-      },
-    });
-    setSent(true);
-  };
-
-  const fillDemo = (name) => {
-    const demo = state.users.find((u) => u.username === name);
-    setForm({ ...form, username: demo.username, password: demo.password });
-    setError('');
+        },
+      });
+      setSent(true);
+    } catch (requestError) {
+      setError(requestError.message);
+    }
   };
 
   return (
@@ -163,14 +157,6 @@ export default function Login({ onLogin, theme, onToggle }) {
             <button type="button" className="pt-link" onClick={() => switchMode('request')}>
               New here? Request an account
             </button>
-            <div className="pt-demo">
-              <span>Try a demo account</span>
-              {['admin', 'instructor', 'student', 'manager'].map((role) => (
-                <button type="button" key={role} className="pt-btn ghost" onClick={() => fillDemo(role)}>
-                  {role}
-                </button>
-              ))}
-            </div>
           </form>
         ) : (
           <form className="pt-form" onSubmit={submitRequest} noValidate>
@@ -237,6 +223,7 @@ export default function Login({ onLogin, theme, onToggle }) {
                 <button className="pt-btn" type="submit">
                   Submit request
                 </button>
+                {error && <p className="pt-err" role="alert">{error}</p>}
                 <button type="button" className="pt-link" onClick={() => switchMode('signin')}>
                   Back to sign in
                 </button>

@@ -12,6 +12,8 @@ import { EquipTree, Pill, Tabs, when } from './ui';
 import SimulatorApp from '../simulator/SimulatorApp';
 import Wiring3D from './Wiring3D';
 import { isSimTicket, autoScore, SIM_ACTIONS } from './sim';
+import QuestionWorkspace from './QuestionWorkspace';
+import InstructorGroups from './InstructorGroups';
 
 const getOpts = () => FLAT.filter((e) => FAILURES.some((f) => f.kind === e.kind));
 const label = (id) => FLAT.find((e) => e.id === id)?.label || id;
@@ -205,7 +207,7 @@ function GradeCard({ t, k, r, d, canGrade = true, handler, grader }) {
 
 export default function Instructor({ user }) {
   const [s, d] = useStore();
-  const [tab, setTab] = useState('equip');
+  const [tab, setTab] = useState('questions');
 
   const myGroups = s.groups.filter((g) => g.instructorIds.includes(user.id));
   const can = (t) => t.by === user.id;
@@ -221,26 +223,12 @@ export default function Instructor({ user }) {
       <Banner icon={Gauge} sub="Run scenarios, watch equipment status and grade student responses.">
         Instructor
       </Banner>
-      <div className="pt-stats">
-        <div>
-          <b>{tk.length}</b>
-          <span>Live alarms</span>
-        </div>
-        <div>
-          <b>{studs.length}</b>
-          <span>Students</span>
-        </div>
-        <div>
-          <b>
-            {answered}/{tk.length * studs.length}
-          </b>
-          <span>Responses in</span>
-        </div>
-      </div>
       <Tabs
         tabs={[
           ['equip', 'Equipment status'],
           ['setup', 'Scenario setup'],
+          ['questions', 'Questions & review'],
+          ['groups', 'Group roster'],
           ['resp', 'Student responses', answered || null],
           ['activity', 'Student activity'],
           ['wire', '3D wiring'],
@@ -263,12 +251,14 @@ export default function Instructor({ user }) {
           <ScenarioTable tickets={tk} s={s} />
         </>
       )}
+      {tab === 'questions' && <QuestionWorkspace user={user} mode="instructor" />}
+      {tab === 'groups' && <InstructorGroups />}
       {tab === 'resp' && (
         <Responses me={user.id} can={can} studs={studs} tk={tk} s={s} d={d} Card={GradeCard} />
       )}
       {tab === 'activity' && <Activity users={studs} activity={s.activity || []} />}
       {tab === 'wire' && <Wiring3D user={user} s={s} d={d} mode="instructor" groups={myGroups} />}
-      {tab === 'topo' && <SimulatorApp />}
+      {tab === 'topo' && <SimulatorApp user={user} />}
     </main>
   );
 }

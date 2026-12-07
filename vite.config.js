@@ -6,7 +6,7 @@ export default defineConfig({
   server: {
     port: 5173,
     host: '0.0.0.0',
-    // The app talks to the email server through /api, so the browser sees one address.
+    // The browser uses one API origin for authentication, application data, and email.
     proxy: { '/api': 'http://127.0.0.1:4000' },
   },
 });

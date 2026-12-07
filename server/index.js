@@ -1,4 +1,4 @@
-// A small email server. The browser app sends it a message and it delivers it with nodemailer.
+// Express API for persisted simulator workflows and the existing email delivery service.
 //
 // Modes (set MAIL_MODE, or leave it empty to choose automatically):
 //   smtp - send through a real mail account. Needs SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS.
@@ -9,6 +9,7 @@
 import 'dotenv/config';
 import express from 'express';
 import nodemailer from 'nodemailer';
+import { createApiRouter, requireAdministrator } from './api.js';
 
 const PORT = Number(process.env.PORT || 4000);
 const FROM = process.env.MAIL_FROM || 'Equinix Simulator <no-reply@equinix-simulator.local>';
@@ -67,14 +68,15 @@ const tooMany = () => {
 };
 
 const app = express();
-app.use(express.json({ limit: '20kb' }));
+app.use(express.json({ limit: '100kb' }));
+app.use('/api', createApiRouter());
 
 app.get('/api/health', async (req, res) => {
   const { mode } = await getTransport();
   res.json({ ok: true, mode });
 });
 
-app.post('/api/send-email', async (req, res) => {
+app.post('/api/send-email', requireAdministrator, async (req, res) => {
   const { to, subject, body } = req.body || {};
   if (typeof to !== 'string' || !EMAIL.test(to.trim()))
     return res.status(400).json({ ok: false, error: 'The recipient is not a valid email address.' });
@@ -99,5 +101,5 @@ app.post('/api/send-email', async (req, res) => {
   }
 });
 
-// Only this computer can reach the server. Before putting it on a network, add real sign-in checks.
-app.listen(PORT, '127.0.0.1', () => console.log(`Email server listening on http://127.0.0.1:${PORT}`));
+// Keep the app server local; protected application endpoints also require a database session.
+app.listen(PORT, '127.0.0.1', () => console.log(`Application API listening on http://127.0.0.1:${PORT}`));

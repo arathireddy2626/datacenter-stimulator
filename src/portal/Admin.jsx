@@ -12,6 +12,9 @@ import Requests from './Requests';
 import { GroupLinks, GroupMembers } from './GroupRoster';
 import { makePassword } from './access';
 import { deliverEmail, openOutlookDraft } from './mailer';
+import DatabaseAdmin from './DatabaseAdmin';
+import DatabaseActivity from './DatabaseActivity';
+import DatabaseFailureLibrary from './DatabaseFailureLibrary';
 
 const statusOf = (u) => (!u.active ? 'Disabled' : u.mustChange ? 'Awaiting first login' : 'Active');
 const copy = (text) => navigator.clipboard?.writeText(text);
@@ -577,21 +580,22 @@ export default function Admin() {
         Administration
       </Banner>
       <div className="pt-stats">
-        {stats.map(([k, v]) => (
-          <div key={k}>
-            <b>{v}</b>
-            <span>{k}</span>
+        {stats.map(([label, value]) => (
+          <div key={label}>
+            <b>{value}</b>
+            <span>{label}</span>
           </div>
         ))}
       </div>
       <Tabs
         tabs={[
           ['users', 'Users'],
-          ['requests', 'Requests', (s.requests || []).filter((r) => r.status === 'pending').length || null],
+          ['requests', 'Requests', (s.requests || []).filter((request) => request.status === 'pending').length || null],
           ['groups', 'Groups'],
           ['activity', 'Activity'],
           ['lib', 'Failure library'],
           ['topo', 'Topologies'],
+          ['database', 'MySQL'],
         ]}
         value={tab}
         onChange={setTab}
@@ -735,6 +739,9 @@ export default function Admin() {
       {tab === 'topo' && <Topologies s={s} d={d} />}
       {tab === 'requests' && <Requests s={s} d={d} />}
       {tab === 'lib' && <Library failures={s.failures} d={d} />}
+      {tab === 'database' && (
+        <DatabaseWorkspace />
+      )}
       {adding && <AddUser state={s} d={d} onCreate={createUser} onClose={() => setAdding(false)} />}
       {profileId && (
         <Profile
@@ -744,5 +751,25 @@ export default function Admin() {
         />
       )}
     </main>
+  );
+}
+
+function DatabaseWorkspace() {
+  const [tab, setTab] = useState('accounts');
+  return (
+    <>
+      <Tabs
+        tabs={[
+          ['accounts', 'Accounts & groups'],
+          ['activity', 'Activity'],
+          ['failures', 'Failure library'],
+        ]}
+        value={tab}
+        onChange={setTab}
+      />
+      {tab === 'accounts' && <DatabaseAdmin />}
+      {tab === 'activity' && <DatabaseActivity />}
+      {tab === 'failures' && <DatabaseFailureLibrary />}
+    </>
   );
 }

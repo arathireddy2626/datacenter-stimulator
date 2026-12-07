@@ -1,32 +1,28 @@
 import { useState } from 'react';
-import { useStore } from './store';
 import { Brand, Field } from './ui';
+import { api } from './api';
 
 // First sign-in: the person replaces the password they were emailed with one of their own.
-export default function ChangePassword({ user, onOut }) {
-  const [, dispatch] = useStore();
+export default function ChangePassword({ user, onOut, onChanged }) {
   const [form, setForm] = useState({ password: '', confirm: '' });
   const [errors, setErrors] = useState({});
   const set = (key) => (e) => setForm({ ...form, [key]: e.target.value });
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault();
     const next = {};
     if (form.password.length < 8 || !/[A-Za-z]/.test(form.password) || !/[0-9]/.test(form.password)) {
       next.password = 'Use at least 8 characters, with a letter and a number.';
-    } else if (form.password === user.password) {
-      next.password = 'Choose a password that is different from the one you were sent.';
     }
     if (form.confirm !== form.password) next.confirm = 'The two passwords do not match.';
     setErrors(next);
     if (Object.keys(next).length) return;
-    dispatch({ t: 'user', u: { ...user, password: form.password, mustChange: false } });
-    dispatch({
-      t: 'log',
-      uid: user.id,
-      type: 'login',
-      detail: 'Chose a new password and activated the account',
-    });
+    try {
+      await api('/auth/password', { method: 'POST', body: { password: form.password } });
+      onChanged();
+    } catch (error) {
+      setErrors({ password: error.message });
+    }
   };
 
   return (
