@@ -127,24 +127,34 @@ try {
       seeded[account.role] = id;
     }
 
-    const [existingGroups] = await pool.execute('SELECT id FROM `groups` WHERE name = ? LIMIT 1', [
+    const groupNames = [
       'Demo Training Group',
-    ]);
-    const groupId = existingGroups[0]?.id || randomUUID();
-    if (!existingGroups.length) {
-      await pool.execute('INSERT INTO `groups` (id, name) VALUES (?, ?)', [groupId, 'Demo Training Group']);
+      'Demo Cohort 1',
+      'Demo Cohort 2',
+      'Demo North Operations',
+      'Demo South Operations',
+      'Demo Night Shift',
+      'Demo Incident Response',
+      'Demo Leadership Lab',
+    ];
+    for (const name of groupNames) {
+      const [existingGroups] = await pool.execute('SELECT id FROM `groups` WHERE name = ? LIMIT 1', [name]);
+      const groupId = existingGroups[0]?.id || randomUUID();
+      if (!existingGroups.length) {
+        await pool.execute('INSERT INTO `groups` (id, name) VALUES (?, ?)', [groupId, name]);
+      }
+      for (const [userId, role] of [
+        [seeded.instructor, 'instructor'],
+        [seeded.student, 'student'],
+      ]) {
+        await pool.execute(
+          `INSERT IGNORE INTO group_memberships (group_id, user_id, member_role)
+           VALUES (?, ?, ?)`,
+          [groupId, userId, role],
+        );
+      }
     }
-    for (const [userId, role] of [
-      [seeded.instructor, 'instructor'],
-      [seeded.student, 'student'],
-    ]) {
-      await pool.execute(
-        `INSERT IGNORE INTO group_memberships (group_id, user_id, member_role)
-         VALUES (?, ?, ?)`,
-        [groupId, userId, role],
-      );
-    }
-    console.log('Demo instructor and student accounts are ready in Demo Training Group.');
+    console.log(`Demo instructor and student accounts are ready in ${groupNames.length} groups.`);
   }
 
   console.log('Equipment, failure library, and immutable master diagram seeded where absent.');
