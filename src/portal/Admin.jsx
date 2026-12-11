@@ -580,14 +580,14 @@ export default function Admin() {
         Administration
       </Banner>
       <p className="pt-empty">
-        MySQL is the live account and group directory used for sign-in and instructor assignments. The browser-local pages are separate demo data.
+        MySQL is the live account and group directory used for sign-in and instructor assignments. The other tabs show separate local demo data.
       </p>
       {tab !== 'database' && (
         <div className="pt-stats">
           {stats.map(([label, value]) => (
             <div key={label}>
               <b>{value}</b>
-              <span>Browser-local {label.toLowerCase()}</span>
+              <span>Local demo {label.toLowerCase()}</span>
             </div>
           ))}
         </div>
@@ -595,12 +595,12 @@ export default function Admin() {
       <Tabs
         tabs={[
           ['database', 'MySQL live'],
-          ['users', 'Browser users'],
-          ['requests', 'Browser requests', (s.requests || []).filter((request) => request.status === 'pending').length || null],
-          ['groups', 'Browser groups'],
-          ['activity', 'Browser activity'],
-          ['lib', 'Browser failure library'],
-          ['topo', 'Browser topologies'],
+          ['users', 'Users'],
+          ['requests', 'Requests', (s.requests || []).filter((request) => request.status === 'pending').length || null],
+          ['groups', 'Groups'],
+          ['activity', 'Activity'],
+          ['lib', 'Failure library'],
+          ['topo', 'Topologies'],
         ]}
         value={tab}
         onChange={setTab}
