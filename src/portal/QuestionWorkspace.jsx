@@ -274,7 +274,11 @@ export default function QuestionWorkspace({ user, mode }) {
         </form>
       )}
 
-      {questions.length === 0 && <p className="pt-empty">No questions have been assigned yet.</p>}
+      {questions.length === 0 && (
+        <p className="pt-empty">
+          {mode === 'student' ? 'No live alarms have been assigned yet.' : 'No questions have been assigned yet.'}
+        </p>
+      )}
       {questions.map((question) => (
         <article className="pt-panel pt-card" key={question.id}>
           <header>

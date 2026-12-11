@@ -62,13 +62,13 @@ function Alarm({ t, sid, r, d }) {
 
 export default function Student({ user }) {
   const [s, d] = useStore();
-  const [tab, setTab] = useState('questions');
+  const [tab, setTab] = useState('alarms');
   const [assignmentNotice, setAssignmentNotice] = useState(false);
   const tk = s.tickets.filter((t) => groupsOf(s, user.id).some((g) => g.id === t.groupId));
   useEffect(() => subscribeToUpdates(({ type }) => {
     if (type === 'question-assigned') {
       setAssignmentNotice(true);
-      setTab('questions');
+      setTab('alarms');
     }
   }), [user.id]);
   const myRoles = [
@@ -92,12 +92,12 @@ export default function Student({ user }) {
         Welcome, {user.name.split(' ')[0]}
       </Banner>
       <p className="pt-empty">
-        Assigned questions are live instructor assignments. Alarms and Diagram response show browser-local demo tickets.
+        Alarms are live instructor assignments. Demo alarms and Diagram response use separate local practice tickets.
       </p>
       <Tabs
         tabs={[
-          ['alarms', 'Alarms', tk.length - done || null],
-          ['questions', 'Assigned questions'],
+          ['alarms', 'Alarms'],
+          ['demo', 'Demo alarms', tk.length - done || null],
           ['equip', 'Equipment status'],
           ['sim', 'Diagram response', tk.length || null],
           ['wire', '3D wiring'],
@@ -111,16 +111,15 @@ export default function Student({ user }) {
       />
       {assignmentNotice && (
         <p className="pt-simbar run" role="status">
-          Your instructor assigned a new scenario. It is now available under Assigned questions.
+          Your instructor assigned a new scenario. It is now available under Alarms.
           <button className="pt-btn ghost" onClick={() => setAssignmentNotice(false)}>Dismiss</button>
         </p>
       )}
-      {tab === 'alarms' && (
+      {tab === 'alarms' && <QuestionWorkspace user={user} mode="student" />}
+      {tab === 'demo' && (
         <div className="pt-cards">
           <p className="pt-empty">
-            These are browser-local demo alarms. New instructor assignments appear under Assigned questions.
-            {' '}
-            <button className="pt-link" onClick={() => setTab('questions')}>View assigned questions</button>
+            These are local practice tickets; live instructor assignments appear under Alarms.
           </p>
           {tk.length === 0 ? (
             <p className="pt-empty">
@@ -131,7 +130,6 @@ export default function Student({ user }) {
           )}
         </div>
       )}
-      {tab === 'questions' && <QuestionWorkspace user={user} mode="student" />}
       {tab === 'equip' && (
         <div className="pt-panel">
           <EquipTree nodes={EQUIPMENT} tickets={tk} />
