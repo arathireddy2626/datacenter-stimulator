@@ -15,6 +15,11 @@ async function passwordHash(password) {
 
 try {
   const pool = getPool();
+  const seedDemoAccounts = process.argv.includes('--demo-accounts');
+  if (seedDemoAccounts && process.env.NODE_ENV === 'production') {
+    throw new Error('Demo accounts cannot be seeded when NODE_ENV is production.');
+  }
+
   for (const item of FLAT) {
     await pool.execute(
       `INSERT IGNORE INTO equipment (id, name, kind, is_custom)
@@ -49,6 +54,89 @@ try {
     console.log(`Created the initial administrator account "${username}".`);
   } else if (!users.length) {
     console.warn('No administrator exists. Set BOOTSTRAP_ADMIN_USERNAME and BOOTSTRAP_ADMIN_PASSWORD, then run db:seed again.');
+  }
+
+  if (seedDemoAccounts) {
+    const accounts = [
+      {
+        username: 'ivy.inspector',
+        email: 'ivy.inspector@equnix.test',
+        name: 'Ivy Inspector',
+        role: 'instructor',
+        trainingRole: 'technician',
+        password: 'teach123',
+      },
+      {
+        username: 'kira.adams',
+        email: 'kira.adams@equnix.test',
+        name: 'Kira Adams',
+        role: 'student',
+        trainingRole: null,
+        password: 'learn123',
+      },
+    ];
+    const seeded = {};
+
+    for (const account of accounts) {
+      const [matches] = await pool.execute(
+        'SELECT id, username, email, role FROM users WHERE username = ? OR email = ? LIMIT 1',
+        [account.username, account.email],
+      );
+      let id;
+      if (matches.length) {
+        const existing = matches[0];
+        if (
+          existing.username !== account.username ||
+          existing.email !== account.email ||
+          existing.role !== account.role
+        ) {
+          throw new Error(`Cannot seed ${account.username}: its username or email is already used by another account.`);
+        }
+        id = existing.id;
+        await pool.execute(
+          `UPDATE users
+           SET name = ?, password_hash = ?, training_role = ?, active = TRUE, must_change_password = FALSE
+           WHERE id = ?`,
+          [account.name, await passwordHash(account.password), account.trainingRole, id],
+        );
+      } else {
+        id = randomUUID();
+        await pool.execute(
+          `INSERT INTO users
+             (id, username, email, password_hash, name, role, training_role, must_change_password)
+           VALUES (?, ?, ?, ?, ?, ?, ?, FALSE)`,
+          [
+            id,
+            account.username,
+            account.email,
+            await passwordHash(account.password),
+            account.name,
+            account.role,
+            account.trainingRole,
+          ],
+        );
+      }
+      seeded[account.role] = id;
+    }
+
+    const [existingGroups] = await pool.execute('SELECT id FROM `groups` WHERE name = ? LIMIT 1', [
+      'Demo Training Group',
+    ]);
+    const groupId = existingGroups[0]?.id || randomUUID();
+    if (!existingGroups.length) {
+      await pool.execute('INSERT INTO `groups` (id, name) VALUES (?, ?)', [groupId, 'Demo Training Group']);
+    }
+    for (const [userId, role] of [
+      [seeded.instructor, 'instructor'],
+      [seeded.student, 'student'],
+    ]) {
+      await pool.execute(
+        `INSERT IGNORE INTO group_memberships (group_id, user_id, member_role)
+         VALUES (?, ?, ?)`,
+        [groupId, userId, role],
+      );
+    }
+    console.log('Demo instructor and student accounts are ready in Demo Training Group.');
   }
 
   console.log('Equipment, failure library, and immutable master diagram seeded where absent.');
