@@ -307,6 +307,9 @@ export default function Instructor({ user }) {
       <Banner icon={Gauge} sub="Run scenarios, watch equipment status and grade student responses.">
         Instructor
       </Banner>
+      <p className="pt-empty">
+        Scenario setup, Questions &amp; review, and Group roster use live MySQL data. The older simulator panels show browser-local demo data.
+      </p>
       <Tabs
         tabs={[
           ['equip', 'Equipment status'],

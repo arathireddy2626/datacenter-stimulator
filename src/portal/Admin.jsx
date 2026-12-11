@@ -539,7 +539,7 @@ export function GroupsPanel({ s, d }) {
 
 export default function Admin() {
   const [s, d] = useStore();
-  const [tab, setTab] = useState('users');
+  const [tab, setTab] = useState('database');
   const [role, setRole] = useState('all');
   const [adding, setAdding] = useState(false);
   const [profileId, setProfileId] = useState(null);
@@ -579,23 +579,28 @@ export default function Admin() {
       <Banner icon={ShieldCheck} sub="Manage users, groups and the failure library.">
         Administration
       </Banner>
-      <div className="pt-stats">
-        {stats.map(([label, value]) => (
-          <div key={label}>
-            <b>{value}</b>
-            <span>{label}</span>
-          </div>
-        ))}
-      </div>
+      <p className="pt-empty">
+        MySQL is the live account and group directory used for sign-in and instructor assignments. The browser-local pages are separate demo data.
+      </p>
+      {tab !== 'database' && (
+        <div className="pt-stats">
+          {stats.map(([label, value]) => (
+            <div key={label}>
+              <b>{value}</b>
+              <span>Browser-local {label.toLowerCase()}</span>
+            </div>
+          ))}
+        </div>
+      )}
       <Tabs
         tabs={[
-          ['users', 'Users'],
-          ['requests', 'Requests', (s.requests || []).filter((request) => request.status === 'pending').length || null],
-          ['groups', 'Groups'],
-          ['activity', 'Activity'],
-          ['lib', 'Failure library'],
-          ['topo', 'Topologies'],
-          ['database', 'MySQL'],
+          ['database', 'MySQL live'],
+          ['users', 'Browser users'],
+          ['requests', 'Browser requests', (s.requests || []).filter((request) => request.status === 'pending').length || null],
+          ['groups', 'Browser groups'],
+          ['activity', 'Browser activity'],
+          ['lib', 'Browser failure library'],
+          ['topo', 'Browser topologies'],
         ]}
         value={tab}
         onChange={setTab}

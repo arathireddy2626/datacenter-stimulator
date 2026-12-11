@@ -91,6 +91,9 @@ export default function Student({ user }) {
       >
         Welcome, {user.name.split(' ')[0]}
       </Banner>
+      <p className="pt-empty">
+        Assigned questions are live instructor assignments. Alarms and Diagram response show browser-local demo tickets.
+      </p>
       <Tabs
         tabs={[
           ['alarms', 'Alarms', tk.length - done || null],
