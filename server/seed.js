@@ -61,7 +61,7 @@ try {
       {
         username: 'admin.demo',
         email: 'alex.admin.demo@equnix.test',
-        name: 'Alex Admin (Demo)',
+        name: 'Alex Admin',
         role: 'admin',
         trainingRole: null,
         password: 'admin123',
