@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Gauge } from 'lucide-react';
 import { Banner } from './ui';
 import { instructorsOf, studentsOf } from './access';
@@ -14,17 +14,21 @@ import Wiring3D from './Wiring3D';
 import { isSimTicket, autoScore, SIM_ACTIONS } from './sim';
 import QuestionWorkspace from './QuestionWorkspace';
 import InstructorGroups from './InstructorGroups';
+import { api } from './api';
 
 const getOpts = () => FLAT.filter((e) => FAILURES.some((f) => f.kind === e.kind));
 const label = (id) => FLAT.find((e) => e.id === id)?.label || id;
 
-function Scenario({ by, tk, groups, d }) {
+function Scenario({ by, tk, groups, groupsLoading, groupsError, d }) {
   const opts = getOpts();
   const [draft, setDraft] = useState([]);
   const [eq, setEq] = useState(opts[0].id);
   const [fid, setFid] = useState('');
   const [n, setN] = useState(3);
   const [gid, setGid] = useState(groups[0]?.id || '');
+  useEffect(() => {
+    if (!groups.some((group) => group.id === gid)) setGid(groups[0]?.id || '');
+  }, [groups, gid]);
   const fl = FAILURES.filter((f) => f.kind === FLAT.find((e) => e.id === eq).kind);
   const fsel = fl.find((f) => f.id === fid) ? fid : fl[0].id;
   const add = () =>
@@ -107,13 +111,18 @@ function Scenario({ by, tk, groups, d }) {
         </ul>
         <label className="pt-field">
           Launch to group
-          <select value={gid} onChange={(e) => setGid(e.target.value)}>
+          <select value={gid} onChange={(e) => setGid(e.target.value)} disabled={!groups.length}>
+            {!groups.length && <option value="">{groupsLoading ? 'Loading groups…' : 'No groups available'}</option>}
             {groups.map((g) => (
               <option key={g.id} value={g.id}>
                 {g.name}
               </option>
             ))}
           </select>
+          {groupsError && <small className="pt-fielderr">{groupsError}</small>}
+          {!groups.length && !groupsLoading && !groupsError && (
+            <small className="pt-empty">An administrator must assign you to a group before you can launch a scenario.</small>
+          )}
         </label>
         <div className="pt-actions">
           <button className="pt-btn" disabled={!draft.length || !gid} onClick={launch}>
@@ -208,8 +217,31 @@ function GradeCard({ t, k, r, d, canGrade = true, handler, grader }) {
 export default function Instructor({ user }) {
   const [s, d] = useStore();
   const [tab, setTab] = useState('questions');
+  const [myGroups, setMyGroups] = useState([]);
+  const [groupsLoading, setGroupsLoading] = useState(true);
+  const [groupsError, setGroupsError] = useState('');
 
-  const myGroups = s.groups.filter((g) => g.instructorIds.includes(user.id));
+  useEffect(() => {
+    let active = true;
+    setGroupsLoading(true);
+    api('/groups')
+      .then(({ groups }) => {
+        if (active) {
+          setMyGroups(groups);
+          setGroupsError('');
+        }
+      })
+      .catch((error) => {
+        if (active) setGroupsError(error.message);
+      })
+      .finally(() => {
+        if (active) setGroupsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [user.id]);
+
   const can = (t) => t.by === user.id;
   const tk = s.tickets.filter((t) => myGroups.some((g) => g.id === t.groupId));
   const studs = s.users.filter(
@@ -247,7 +279,14 @@ export default function Instructor({ user }) {
       )}
       {tab === 'setup' && (
         <>
-          <Scenario by={user.id} tk={tk.filter((t) => t.by === user.id)} groups={myGroups} d={d} />
+          <Scenario
+            by={user.id}
+            tk={tk.filter((t) => t.by === user.id)}
+            groups={myGroups}
+            groupsLoading={groupsLoading}
+            groupsError={groupsError}
+            d={d}
+          />
           <ScenarioTable tickets={tk} s={s} />
         </>
       )}
