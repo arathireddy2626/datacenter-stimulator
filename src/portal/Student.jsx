@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { GraduationCap } from 'lucide-react';
 import { Banner } from './ui';
 import { TRAINING_ROLES } from './data';
@@ -11,6 +11,7 @@ import Wiring3D from './Wiring3D';
 import SimDiagram from './SimDiagram';
 import { isSimTicket } from './sim';
 import QuestionWorkspace from './QuestionWorkspace';
+import { subscribeToUpdates } from './api';
 
 function Alarm({ t, sid, r, d }) {
   const f = FAIL[t.failId];
@@ -62,7 +63,14 @@ function Alarm({ t, sid, r, d }) {
 export default function Student({ user }) {
   const [s, d] = useStore();
   const [tab, setTab] = useState('questions');
+  const [assignmentNotice, setAssignmentNotice] = useState(false);
   const tk = s.tickets.filter((t) => groupsOf(s, user.id).some((g) => g.id === t.groupId));
+  useEffect(() => subscribeToUpdates(({ type }) => {
+    if (type === 'question-assigned') {
+      setAssignmentNotice(true);
+      setTab('questions');
+    }
+  }), [user.id]);
   const myRoles = [
     ...new Set(
       instructorsOf(s, user.id)
@@ -98,8 +106,19 @@ export default function Student({ user }) {
           d({ t: 'log', uid: user.id, type: 'view', detail: `Opened the ${key} tab` });
         }}
       />
+      {assignmentNotice && (
+        <p className="pt-simbar run" role="status">
+          Your instructor assigned a new scenario. It is now available under Assigned questions.
+          <button className="pt-btn ghost" onClick={() => setAssignmentNotice(false)}>Dismiss</button>
+        </p>
+      )}
       {tab === 'alarms' && (
         <div className="pt-cards">
+          <p className="pt-empty">
+            These are browser-local demo alarms. New instructor assignments appear under Assigned questions.
+            {' '}
+            <button className="pt-link" onClick={() => setTab('questions')}>View assigned questions</button>
+          </p>
           {tk.length === 0 ? (
             <p className="pt-empty">
               No alarms right now. Check equipment status while you wait for your instructor.

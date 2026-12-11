@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api } from './api';
+import { api, subscribeToUpdates } from './api';
 import { TRAINING_ROLES } from './data';
 
 export default function DatabaseAdmin() {
@@ -30,7 +30,18 @@ export default function DatabaseAdmin() {
   };
 
   useEffect(() => {
-    load().catch((requestError) => setError(requestError.message));
+    let active = true;
+    const refresh = () => load().catch((requestError) => {
+      if (active) setError(requestError.message);
+    });
+    refresh();
+    const unsubscribe = subscribeToUpdates(({ type }) => {
+      if (type === 'admin-data') refresh();
+    });
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, []);
 
   const selected = groups.find((group) => group.id === selectedGroup);

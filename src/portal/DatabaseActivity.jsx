@@ -1,19 +1,31 @@
 import { useEffect, useState } from 'react';
-import { api } from './api';
+import { api, subscribeToUpdates } from './api';
 
 export default function DatabaseActivity() {
   const [activity, setActivity] = useState([]);
   const [error, setError] = useState('');
   useEffect(() => {
     let active = true;
-    api('/activity')
-      .then(({ activity: rows }) => {
-        if (active) setActivity(rows);
-      })
-      .catch((requestError) => {
-        if (active) setError(requestError.message);
-      });
-    return () => { active = false; };
+    const load = () => {
+      api('/activity')
+        .then(({ activity: rows }) => {
+          if (active) {
+            setActivity(rows);
+            setError('');
+          }
+        })
+        .catch((requestError) => {
+          if (active) setError(requestError.message);
+        });
+    };
+    load();
+    const unsubscribe = subscribeToUpdates(({ type }) => {
+      if (type === 'activity') load();
+    });
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, []);
 
   return (

@@ -760,9 +760,9 @@ function DatabaseWorkspace() {
     <>
       <Tabs
         tabs={[
-          ['accounts', 'Accounts & groups'],
-          ['activity', 'Activity'],
-          ['failures', 'Failure library'],
+          ['accounts', 'MySQL accounts & groups'],
+          ['activity', 'MySQL activity'],
+          ['failures', 'MySQL failure library'],
         ]}
         value={tab}
         onChange={setTab}

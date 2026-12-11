@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { api } from './api';
+import { useEffect, useRef, useState } from 'react';
+import { api, subscribeToUpdates } from './api';
 
 export default function InstructorGroups() {
   const [groups, setGroups] = useState([]);
@@ -7,13 +7,20 @@ export default function InstructorGroups() {
   const [selectedGroup, setSelectedGroup] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const selectedGroupRef = useRef('');
+
+  useEffect(() => {
+    selectedGroupRef.current = selectedGroup;
+  }, [selectedGroup]);
 
   const load = async () => {
     const groupsResult = await api('/groups');
     setGroups(groupsResult.groups);
-    const nextGroup = groupsResult.groups.some((group) => group.id === selectedGroup)
-      ? selectedGroup
+    const currentGroup = selectedGroupRef.current;
+    const nextGroup = groupsResult.groups.some((group) => group.id === currentGroup)
+      ? currentGroup
       : groupsResult.groups[0]?.id || '';
+    selectedGroupRef.current = nextGroup;
     setSelectedGroup(nextGroup);
     if (nextGroup) {
       const studentsResult = await api(`/instructor/unassigned-students?groupId=${encodeURIComponent(nextGroup)}`);
@@ -24,7 +31,18 @@ export default function InstructorGroups() {
   };
 
   useEffect(() => {
-    load().catch((requestError) => setError(requestError.message));
+    let active = true;
+    const refresh = () => load().catch((requestError) => {
+      if (active) setError(requestError.message);
+    });
+    refresh();
+    const unsubscribe = subscribeToUpdates(({ type }) => {
+      if (type === 'groups') refresh();
+    });
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, []);
 
   const changeMembership = async (studentId, add) => {
@@ -60,6 +78,7 @@ export default function InstructorGroups() {
               value={selectedGroup}
               onChange={async (event) => {
                 const next = event.target.value;
+                selectedGroupRef.current = next;
                 setSelectedGroup(next);
                 try {
                   const result = await api(`/instructor/unassigned-students?groupId=${encodeURIComponent(next)}`);

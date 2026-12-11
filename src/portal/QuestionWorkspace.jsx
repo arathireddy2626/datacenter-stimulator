@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import TopoCanvas from './TopoCanvas';
-import { api } from './api';
+import { api, subscribeToUpdates } from './api';
 
 const when = (value) => (value ? new Date(value).toLocaleString() : 'Not submitted');
 
@@ -102,32 +102,44 @@ export default function QuestionWorkspace({ user, mode }) {
 
   useEffect(() => {
     let active = true;
-    const initialize = async () => {
+    const refreshQuestions = async () => {
       try {
-        const [questionsResult, groupsResult] = await Promise.all([
-          api('/questions'),
-          mode === 'instructor' ? api('/groups') : Promise.resolve({ groups: [] }),
-        ]);
-        if (!active) return;
-        setQuestions(questionsResult.questions);
-        setGroups(groupsResult.groups);
-        if (mode === 'instructor') {
-          const [equipmentResult, failureResult, studentsResult] = await Promise.all([
-            api('/equipment'),
-            api('/failure-library'),
-            api('/instructor/students'),
-          ]);
-          if (!active) return;
-          setEquipment(equipmentResult.equipment);
-          setFailures(failureResult.failures);
-          setStudents(studentsResult.students);
+        const result = await api('/questions');
+        if (active) {
+          setQuestions(result.questions);
+          setError('');
         }
       } catch (requestError) {
         if (active) setError(requestError.message);
       }
     };
-    initialize();
-    return () => { active = false; };
+    const refreshInstructorData = async () => {
+      try {
+        const [groupsResult, equipmentResult, failureResult, studentsResult] = await Promise.all([
+          api('/groups'),
+          api('/equipment'),
+          api('/failure-library'),
+          api('/instructor/students'),
+        ]);
+        if (!active) return;
+        setGroups(groupsResult.groups);
+        setEquipment(equipmentResult.equipment);
+        setFailures(failureResult.failures);
+        setStudents(studentsResult.students);
+      } catch (requestError) {
+        if (active) setError(requestError.message);
+      }
+    };
+    refreshQuestions();
+    if (mode === 'instructor') refreshInstructorData();
+    const unsubscribe = subscribeToUpdates(({ type }) => {
+      if (type === 'questions') refreshQuestions();
+      if (mode === 'instructor' && (type === 'groups' || type === 'catalog')) refreshInstructorData();
+    });
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, [mode, user.id]);
 
   const compatibleFailures = failures.filter((failure) =>

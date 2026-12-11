@@ -14,7 +14,7 @@ import Wiring3D from './Wiring3D';
 import { isSimTicket, autoScore, SIM_ACTIONS } from './sim';
 import QuestionWorkspace from './QuestionWorkspace';
 import InstructorGroups from './InstructorGroups';
-import { api } from './api';
+import { api, subscribeToUpdates } from './api';
 
 const getOpts = () => FLAT.filter((e) => FAILURES.some((f) => f.kind === e.kind));
 const label = (id) => FLAT.find((e) => e.id === id)?.label || id;
@@ -268,22 +268,29 @@ export default function Instructor({ user }) {
 
   useEffect(() => {
     let active = true;
-    setGroupsLoading(true);
-    api('/groups')
-      .then(({ groups }) => {
-        if (active) {
-          setMyGroups(groups);
-          setGroupsError('');
-        }
-      })
-      .catch((error) => {
-        if (active) setGroupsError(error.message);
-      })
-      .finally(() => {
-        if (active) setGroupsLoading(false);
-      });
+    const loadGroups = () => {
+      setGroupsLoading(true);
+      api('/groups')
+        .then(({ groups }) => {
+          if (active) {
+            setMyGroups(groups);
+            setGroupsError('');
+          }
+        })
+        .catch((error) => {
+          if (active) setGroupsError(error.message);
+        })
+        .finally(() => {
+          if (active) setGroupsLoading(false);
+        });
+    };
+    loadGroups();
+    const unsubscribe = subscribeToUpdates(({ type }) => {
+      if (type === 'groups') loadGroups();
+    });
     return () => {
       active = false;
+      unsubscribe();
     };
   }, [user.id]);
 

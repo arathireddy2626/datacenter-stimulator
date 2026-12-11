@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api } from './api';
+import { api, subscribeToUpdates } from './api';
 
 const when = (value) => (value ? new Date(value).toLocaleString() : '—');
 
@@ -10,17 +10,29 @@ export default function ManagementReports() {
 
   useEffect(() => {
     let active = true;
-    api('/viewer/reports')
-      .then(({ reports: result }) => {
-        if (active) setReports(result);
-      })
-      .catch((requestError) => {
-        if (active) setError(requestError.message);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => { active = false; };
+    const load = () => {
+      api('/viewer/reports')
+        .then(({ reports: result }) => {
+          if (active) {
+            setReports(result);
+            setError('');
+          }
+        })
+        .catch((requestError) => {
+          if (active) setError(requestError.message);
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+    };
+    load();
+    const unsubscribe = subscribeToUpdates(({ type }) => {
+      if (type === 'questions') load();
+    });
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, []);
 
   return (

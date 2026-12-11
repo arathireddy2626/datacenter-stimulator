@@ -7,7 +7,18 @@ import { importLocalState, localImportId } from './localImport.js';
 const scrypt = promisify(scryptCallback);
 const COOKIE_NAME = 'dc-sim-session';
 const loginAttempts = new Map();
+const eventStreams = new Set();
 const asyncRoute = (handler) => (req, res, next) => Promise.resolve(handler(req, res, next)).catch(next);
+
+function publishUpdate(type, userIds = null) {
+  const targets = userIds ? new Set(userIds) : null;
+  const message = `event: update\ndata: ${JSON.stringify({ type })}\n\n`;
+  for (const stream of eventStreams) {
+    if ((!targets || targets.has(stream.userId)) && !stream.res.destroyed && !stream.res.writableEnded) {
+      stream.res.write(message);
+    }
+  }
+}
 
 function hashToken(token) {
   return createHash('sha256').update(token).digest();
@@ -91,6 +102,7 @@ async function recordActivity(pool, userId, type, detail, questionId = null) {
     'INSERT INTO activities (user_id, event_type, detail, question_id) VALUES (?, ?, ?, ?)',
     [userId || null, type, detail.slice(0, 1000), questionId],
   );
+  publishUpdate('activity');
 }
 
 function publicQuestionNumber(number) {
@@ -155,6 +167,26 @@ export function createApiRouter() {
       return res.status(403).json({ error: 'A same-origin request is required.' });
     }
     next();
+  });
+
+  router.get('/events', authRequired, (req, res) => {
+    res.set({
+      'Cache-Control': 'no-cache, no-transform',
+      Connection: 'keep-alive',
+      'Content-Type': 'text/event-stream',
+      'X-Accel-Buffering': 'no',
+    });
+    res.flushHeaders();
+    const stream = { res, userId: req.user.id };
+    eventStreams.add(stream);
+    res.write(': connected\n\n');
+    const heartbeat = setInterval(() => {
+      if (!res.destroyed && !res.writableEnded) res.write(': keep-alive\n\n');
+    }, 20_000);
+    res.on('close', () => {
+      clearInterval(heartbeat);
+      eventStreams.delete(stream);
+    });
   });
 
   router.post('/auth/login', asyncRoute(async (req, res) => {
@@ -251,6 +283,7 @@ export function createApiRouter() {
        VALUES (?, ?, ?, ?, ?, ?, ?)`,
       [randomUUID(), first.trim(), last.trim(), cleanUsername, cleanEmail, phone.trim(), role],
     );
+    publishUpdate('admin-data');
     res.status(201).json({ ok: true });
   }));
 
@@ -327,6 +360,8 @@ export function createApiRouter() {
       );
       await connection.commit();
       await recordActivity(pool, req.user.id, approve ? 'request_approved' : 'request_rejected', `${approve ? 'Approved' : 'Rejected'} account request ${request.username}`);
+      publishUpdate('admin-data');
+      if (instructorGroupIds.length) publishUpdate('groups');
       res.json({ ok: true, user: newUser, tempPassword });
     } catch (error) {
       await connection.rollback();
@@ -358,6 +393,7 @@ export function createApiRouter() {
     if (!result.affectedRows) return res.status(404).json({ error: 'Non-administrator account not found.' });
     await getPool().execute('DELETE FROM sessions WHERE user_id = ?', [req.params.id]);
     await recordActivity(getPool(), req.user.id, 'password_reset', `Issued a temporary password for user ${req.params.id}`);
+    publishUpdate('admin-data');
     res.json({ temporaryPassword: temporary });
   }));
 
@@ -379,6 +415,8 @@ export function createApiRouter() {
       username: req.user.username,
       state: req.body?.state,
     });
+    publishUpdate('admin-data');
+    publishUpdate('groups');
     res.status(201).json({ ok: true, counts });
   }));
 
@@ -389,6 +427,8 @@ export function createApiRouter() {
     const [result] = await pool.execute('UPDATE users SET active = ? WHERE id = ?', [req.body.active, req.params.id]);
     if (!result.affectedRows) return res.status(404).json({ error: 'User not found.' });
     if (!req.body.active) await pool.execute('DELETE FROM sessions WHERE user_id = ?', [req.params.id]);
+    publishUpdate('admin-data');
+    publishUpdate('groups');
     res.json({ ok: true });
   }));
 
@@ -501,6 +541,8 @@ export function createApiRouter() {
       'INSERT INTO equipment (id, name, kind, details, is_custom) VALUES (?, ?, ?, ?, TRUE)',
       [id.trim(), name.trim(), kind.trim(), JSON.stringify(details || {})],
     );
+    publishUpdate('admin-data');
+    publishUpdate('catalog');
     res.status(201).json({ equipment: { id: id.trim(), name: name.trim(), kind: kind.trim(), isCustom: true } });
   }));
 
@@ -533,6 +575,8 @@ export function createApiRouter() {
       }
       await connection.commit();
       await recordActivity(pool, req.user.id, 'group_created', `Created group ${name}`);
+      publishUpdate('admin-data');
+      publishUpdate('groups');
       res.status(201).json({ group: { id, name, instructorIds, studentIds: [] } });
     } catch (error) {
       await connection.rollback();
@@ -586,6 +630,8 @@ export function createApiRouter() {
       }
       await connection.commit();
       await recordActivity(pool, req.user.id, 'group_updated', `Updated group ${name}`);
+      publishUpdate('admin-data');
+      publishUpdate('groups');
       res.json({ ok: true });
     } catch (error) {
       await connection.rollback();
@@ -598,6 +644,8 @@ export function createApiRouter() {
   router.delete('/admin/groups/:id', requireRole('admin'), asyncRoute(async (req, res) => {
     const [result] = await getPool().execute('DELETE FROM `groups` WHERE id = ?', [req.params.id]);
     if (!result.affectedRows) return res.status(404).json({ error: 'Group not found.' });
+    publishUpdate('admin-data');
+    publishUpdate('groups');
     res.json({ ok: true });
   }));
 
@@ -621,6 +669,8 @@ export function createApiRouter() {
       [req.params.id, studentId, req.user.id],
     );
     await recordActivity(pool, req.user.id, 'student_added_to_group', `Added student ${studentId} to group ${req.params.id}`);
+    publishUpdate('admin-data');
+    publishUpdate('groups');
     res.status(201).json({ ok: true });
   }));
 
@@ -638,6 +688,8 @@ export function createApiRouter() {
       [req.params.id, req.params.studentId],
     );
     await recordActivity(pool, req.user.id, 'student_removed_from_group', `Removed student ${req.params.studentId} from group ${req.params.id}`);
+    publishUpdate('admin-data');
+    publishUpdate('groups');
     res.json({ ok: true });
   }));
 
@@ -663,6 +715,8 @@ export function createApiRouter() {
        VALUES (?, ?, ?, ?, ?, ?)`,
       [failure.id, failure.kind, failure.title, failure.severity, failure.expectedAction, req.user.id],
     );
+    publishUpdate('admin-data');
+    publishUpdate('catalog');
     res.status(201).json({ failure });
   }));
 
@@ -672,6 +726,8 @@ export function createApiRouter() {
       [req.params.id],
     );
     if (!result.affectedRows) return res.status(404).json({ error: 'Custom failure not found.' });
+    publishUpdate('admin-data');
+    publishUpdate('catalog');
     res.json({ ok: true });
   }));
 
@@ -823,6 +879,8 @@ export function createApiRouter() {
       }
       await connection.commit();
       await recordActivity(pool, req.user.id, 'question_created', `Created ${publicQuestionNumber(result.insertId)}`, questionId);
+      publishUpdate('questions');
+      publishUpdate('question-assigned', assignedStudents);
       res.status(201).json({ id: questionId, questionNumber: publicQuestionNumber(result.insertId), assignedCount: assignedStudents.length });
     } catch (error) {
       await connection.rollback();
@@ -858,6 +916,7 @@ export function createApiRouter() {
     }
     await pool.execute('UPDATE question_diagrams SET links = ? WHERE question_id = ?', [JSON.stringify(normalized), req.params.id]);
     await recordActivity(pool, req.user.id, 'diagram_updated', 'Updated question diagram connections', req.params.id);
+    publishUpdate('questions');
     res.json({ ok: true });
   }));
 
@@ -885,6 +944,7 @@ export function createApiRouter() {
       [randomUUID(), req.params.id, req.user.id, answer.trim()],
     );
     await recordActivity(pool, req.user.id, 'response_submitted', 'Submitted a textual answer', req.params.id);
+    publishUpdate('questions');
     res.json({ ok: true });
   }));
 
@@ -908,6 +968,7 @@ export function createApiRouter() {
     );
     if (!result.affectedRows) return res.status(404).json({ error: 'Student response not found.' });
     await recordActivity(pool, req.user.id, 'response_graded', `Graded ${publicQuestionNumber(owned[0].question_number)}`, req.params.id);
+    publishUpdate('questions');
     res.json({ ok: true });
   }));
 

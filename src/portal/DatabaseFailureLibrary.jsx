@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { KIND_LABELS } from './data';
-import { api } from './api';
+import { api, subscribeToUpdates } from './api';
 import { Pill } from './ui';
 
 export default function DatabaseFailureLibrary() {
@@ -14,7 +14,18 @@ export default function DatabaseFailureLibrary() {
     setFailures(result.failures);
   };
   useEffect(() => {
-    load().catch((requestError) => setError(requestError.message));
+    let active = true;
+    const refresh = () => load().catch((requestError) => {
+      if (active) setError(requestError.message);
+    });
+    refresh();
+    const unsubscribe = subscribeToUpdates(({ type }) => {
+      if (type === 'catalog') refresh();
+    });
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, []);
 
   const set = (key) => (event) => setForm((current) => ({ ...current, [key]: event.target.value }));

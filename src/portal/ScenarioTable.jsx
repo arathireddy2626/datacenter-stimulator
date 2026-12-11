@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Pill } from './ui';
-import { api } from './api';
+import { api, subscribeToUpdates } from './api';
 
 // Every scenario launched to the instructor's groups, with who is handling it and who is in the group.
 export default function ScenarioTable({ groups = [], reloadKey, user }) {
@@ -10,22 +10,29 @@ export default function ScenarioTable({ groups = [], reloadKey, user }) {
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
-    api('/questions')
-      .then(({ questions: result }) => {
-        if (active) {
-          setQuestions(result.filter((question) => question.questionType === 'group'));
-          setError('');
-        }
-      })
-      .catch((requestError) => {
-        if (active) setError(requestError.message);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+    const load = () => {
+      setLoading(true);
+      api('/questions')
+        .then(({ questions: result }) => {
+          if (active) {
+            setQuestions(result.filter((question) => question.questionType === 'group'));
+            setError('');
+          }
+        })
+        .catch((requestError) => {
+          if (active) setError(requestError.message);
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+    };
+    load();
+    const unsubscribe = subscribeToUpdates(({ type }) => {
+      if (type === 'questions' || type === 'groups') load();
+    });
     return () => {
       active = false;
+      unsubscribe();
     };
   }, [reloadKey]);
 
