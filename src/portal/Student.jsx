@@ -107,9 +107,9 @@ export default function Student({ user }) {
           ) : (
             tk.map((t) => <Alarm key={t.id} t={t} sid={user.id} r={s.resp[t.id + ':' + user.id]} d={d} />)
           )}
-          {tab === 'questions' && <QuestionWorkspace user={user} mode="student" />}
         </div>
       )}
+      {tab === 'questions' && <QuestionWorkspace user={user} mode="student" />}
       {tab === 'equip' && (
         <div className="pt-panel">
           <EquipTree nodes={EQUIPMENT} tickets={tk} />

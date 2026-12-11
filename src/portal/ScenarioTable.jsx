@@ -1,21 +1,50 @@
-import { FAIL } from './data';
-import { GroupLinks } from './GroupRoster';
+import { useEffect, useState } from 'react';
 import { Pill } from './ui';
+import { api } from './api';
 
 // Every scenario launched to the instructor's groups, with who is handling it and who is in the group.
-export default function ScenarioTable({ tickets, s }) {
-  const name = (id) => s.users.find((u) => u.id === id)?.name || 'Unknown';
-  const rows = [...tickets].sort((a, b) => b.at - a.at);
+export default function ScenarioTable({ groups = [], reloadKey, user }) {
+  const [questions, setQuestions] = useState([]);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    api('/questions')
+      .then(({ questions: result }) => {
+        if (active) {
+          setQuestions(result.filter((question) => question.questionType === 'group'));
+          setError('');
+        }
+      })
+      .catch((requestError) => {
+        if (active) setError(requestError.message);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [reloadKey]);
+
+  const groupIds = new Set(groups.map((group) => group.id));
+  const rows = questions
+    .filter((question) => groupIds.has(question.groupId))
+    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
   return (
     <section className="pt-panel pt-scroll">
       <h3>Scenarios launched to your groups</h3>
+      {error && <p className="pt-err" role="alert">{error}</p>}
+      {loading && <p className="pt-empty">Loading scenarios…</p>}
       {rows.length === 0 ? (
-        <p className="pt-empty">Nothing launched yet.</p>
+        !loading && <p className="pt-empty">Nothing launched to your groups yet.</p>
       ) : (
         <table className="pt-table">
           <thead>
             <tr>
-              <th>Ticket</th>
+              <th>Scenario</th>
               <th>Equipment</th>
               <th>Failure</th>
               <th>Group</th>
@@ -25,25 +54,20 @@ export default function ScenarioTable({ tickets, s }) {
             </tr>
           </thead>
           <tbody>
-            {rows.map((t) => {
-              const group = s.groups.find((g) => g.id === t.groupId);
+            {rows.map((question) => {
+              const group = groups.find((item) => item.id === question.groupId);
+              const studentNames = group?.students?.map((student) => student.name) || [];
               return (
-                <tr key={t.id}>
-                  <td className="mono">{t.id}</td>
-                  <td className="mono">{t.equipId}</td>
+                <tr key={question.id}>
+                  <td className="mono">{question.questionNumber}</td>
+                  <td className="mono">{question.equipment.name}</td>
                   <td>
-                    {FAIL[t.failId]?.title} <Pill s={FAIL[t.failId]?.sev || 'warning'} />
+                    {question.failure.title} <Pill s={question.failure.severity} />
                   </td>
-                  <td>
-                    <GroupLinks groups={group ? [group] : []} users={s.users} empty="Removed group" />
-                  </td>
-                  <td>
-                    {(group?.instructorIds || [])
-                      .map((id) => (id === t.by ? `${name(id)} (created it)` : name(id)))
-                      .join(', ')}
-                  </td>
-                  <td>{(group?.studentIds || []).map(name).join(', ') || 'No students'}</td>
-                  <td>{new Date(t.at).toLocaleString()}</td>
+                  <td>{group?.name || 'Group no longer available'}</td>
+                  <td>{user?.name || 'Instructor'}</td>
+                  <td>{studentNames.join(', ') || (group ? 'No students assigned' : 'Group was removed')}</td>
+                  <td>{new Date(question.createdAt).toLocaleString()}</td>
                 </tr>
               );
             })}

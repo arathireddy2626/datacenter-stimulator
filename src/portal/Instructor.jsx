@@ -19,13 +19,18 @@ import { api } from './api';
 const getOpts = () => FLAT.filter((e) => FAILURES.some((f) => f.kind === e.kind));
 const label = (id) => FLAT.find((e) => e.id === id)?.label || id;
 
-function Scenario({ by, tk, groups, groupsLoading, groupsError, d }) {
+function Scenario({ by, tk, groups, groupsLoading, groupsError, d, onLaunched }) {
   const opts = getOpts();
   const [draft, setDraft] = useState([]);
   const [eq, setEq] = useState(opts[0].id);
   const [fid, setFid] = useState('');
   const [n, setN] = useState(3);
   const [gid, setGid] = useState(groups[0]?.id || '');
+  const [launching, setLaunching] = useState(false);
+  const [launchError, setLaunchError] = useState('');
+  const [launchNotice, setLaunchNotice] = useState('');
+  const targetGroup = groups.find((group) => group.id === gid);
+  const targetStudents = targetGroup?.students || [];
   useEffect(() => {
     if (!groups.some((group) => group.id === gid)) setGid(groups[0]?.id || '');
   }, [groups, gid]);
@@ -43,9 +48,39 @@ function Scenario({ by, tk, groups, groupsLoading, groupsError, d }) {
       }),
     );
   };
-  const launch = () => {
-    d({ t: 'raise', by, groupId: gid, items: draft });
-    setDraft([]);
+  const launch = async () => {
+    setLaunching(true);
+    setLaunchError('');
+    setLaunchNotice('');
+    let launched = 0;
+    try {
+      for (const item of draft) {
+        await api('/questions', {
+          method: 'POST',
+          body: {
+            prompt: `Alarm scenario: ${FAIL[item.failId].title} on ${label(item.equipId)}. Review the equipment diagram and explain the safe response, how you would verify recovery, and who should be notified.`,
+            questionType: 'group',
+            groupId: gid,
+            equipmentId: item.equipId,
+            failureId: item.failId,
+          },
+        });
+        launched += 1;
+      }
+      setDraft([]);
+      setLaunchNotice(`${launched} scenario${launched === 1 ? '' : 's'} assigned to ${targetGroup.name}. Students can find them under Assigned questions.`);
+      onLaunched();
+    } catch (error) {
+      setDraft((current) => current.slice(launched));
+      setLaunchError(
+        launched
+          ? `Assigned ${launched} of ${draft.length} scenarios. The rest were not launched: ${error.message}`
+          : error.message,
+      );
+      if (launched) onLaunched();
+    } finally {
+      setLaunching(false);
+    }
   };
   return (
     <div className="pt-two">
@@ -123,10 +158,17 @@ function Scenario({ by, tk, groups, groupsLoading, groupsError, d }) {
           {!groups.length && !groupsLoading && !groupsError && (
             <small className="pt-empty">An administrator must assign you to a group before you can launch a scenario.</small>
           )}
+          {targetGroup && (
+            <small className={targetStudents.length ? 'ok' : 'pt-fielderr'}>
+              {targetStudents.length
+                ? `Students receiving this scenario: ${targetStudents.map((student) => student.name).join(', ')}`
+                : 'No active students are assigned to this group yet.'}
+            </small>
+          )}
         </label>
         <div className="pt-actions">
-          <button className="pt-btn" disabled={!draft.length || !gid} onClick={launch}>
-            Launch to students
+          <button className="pt-btn" disabled={!draft.length || !gid || !targetStudents.length || launching} onClick={launch}>
+            {launching ? 'Launching…' : 'Launch to students'}
           </button>
           <button
             className="pt-btn ghost danger"
@@ -138,6 +180,8 @@ function Scenario({ by, tk, groups, groupsLoading, groupsError, d }) {
             Clear environment ({tk.length} live)
           </button>
         </div>
+        {launchError && <p className="pt-err" role="alert">{launchError}</p>}
+        {launchNotice && <p className="pt-simbar run" role="status">{launchNotice}</p>}
       </section>
     </div>
   );
@@ -220,6 +264,7 @@ export default function Instructor({ user }) {
   const [myGroups, setMyGroups] = useState([]);
   const [groupsLoading, setGroupsLoading] = useState(true);
   const [groupsError, setGroupsError] = useState('');
+  const [scenarioReload, setScenarioReload] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -286,8 +331,9 @@ export default function Instructor({ user }) {
             groupsLoading={groupsLoading}
             groupsError={groupsError}
             d={d}
+            onLaunched={() => setScenarioReload((value) => value + 1)}
           />
-          <ScenarioTable tickets={tk} s={s} />
+          <ScenarioTable groups={myGroups} reloadKey={scenarioReload} user={user} />
         </>
       )}
       {tab === 'questions' && <QuestionWorkspace user={user} mode="instructor" />}

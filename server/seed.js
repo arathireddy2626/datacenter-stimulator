@@ -59,6 +59,14 @@ try {
   if (seedDemoAccounts) {
     const accounts = [
       {
+        username: 'admin.demo',
+        email: 'alex.admin.demo@equnix.test',
+        name: 'Alex Admin (Demo)',
+        role: 'admin',
+        trainingRole: null,
+        password: 'admin123',
+      },
+      {
         username: 'ivy.inspector',
         email: 'ivy.inspector@equnix.test',
         name: 'Ivy Inspector',
