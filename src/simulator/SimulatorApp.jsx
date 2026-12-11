@@ -933,7 +933,7 @@ function useTick() {
   return now;
 }
 
-export default function SimulatorApp({ ticket, log = [], labels = {}, locked, onAct, onTrack, user }) {
+export default function SimulatorApp({ ticket, log = [], labels = {}, locked, onAct, onTrack, user, showLocalTickets = true }) {
   const [s, dispatch] = useStore();
   const [picked, setPicked] = useWrapState(null);
   const [view, setView] = useWrapState('main');
@@ -946,10 +946,12 @@ export default function SimulatorApp({ ticket, log = [], labels = {}, locked, on
   const seeAll = !me || !['student', 'instructor'].includes(me.role);
   const tickets = ticket
     ? [ticket]
-    : s.tickets.filter((t) => {
-        if (me?.role === 'instructor') return t.by === uid;
-        return seeAll || myGroups.includes(t.groupId);
-      });
+    : showLocalTickets
+      ? s.tickets.filter((t) => {
+          if (me?.role === 'instructor') return t.by === uid;
+          return seeAll || myGroups.includes(t.groupId);
+        })
+      : [];
   const logFor = (t) => {
     if (ticket) return log;
     return me?.role === 'student' ? (s.acts || {})[t.id + ':' + uid] || [] : bestLog(s.acts, t.id);

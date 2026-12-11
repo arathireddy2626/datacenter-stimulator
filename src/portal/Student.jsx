@@ -2,69 +2,19 @@ import { useEffect, useState } from 'react';
 import { GraduationCap } from 'lucide-react';
 import { Banner } from './ui';
 import { TRAINING_ROLES } from './data';
-import { groupsOf, instructorsOf, studentsOf } from './access';
+import { instructorsOf } from './access';
 import { useStore } from './store';
-import { EQUIPMENT, FLAT, FAIL, ACTIONS } from './data';
-import { EquipTree, Pill, Tabs, when } from './ui';
+import { EQUIPMENT } from './data';
+import { EquipTree, Tabs } from './ui';
 import SimulatorApp from '../simulator/SimulatorApp';
 import Wiring3D from './Wiring3D';
-import SimDiagram from './SimDiagram';
-import { isSimTicket } from './sim';
 import QuestionWorkspace from './QuestionWorkspace';
 import { subscribeToUpdates } from './api';
-
-function Alarm({ t, sid, r, d }) {
-  const f = FAIL[t.failId];
-  const [action, setAction] = useState(r?.action || ACTIONS[0]);
-  const [text, setText] = useState(r?.text || '');
-  const graded = r?.score != null;
-  const [s] = useStore();
-  const grader = s.users.find((u) => u.id === r?.gradedBy)?.name;
-  return (
-    <article className={`pt-panel pt-card ${f.sev}`}>
-      <header>
-        <b>{t.id}</b> <span className="mono">{FLAT.find((e) => e.id === t.equipId)?.label}</span> - {f.title}{' '}
-        <Pill s={f.sev} />
-        <small>{when(t.at)}</small>
-      </header>
-      {graded && (
-        <p className="pt-score">
-          Graded {r.score}/10{grader ? ` by ${grader}` : ''}{r.fb ? `: ${r.fb}` : ''}
-        </p>
-      )}
-      <div className="pt-field">
-        <label>
-          Action taken
-          <select value={action} onChange={(e) => setAction(e.target.value)} disabled={graded}>
-            {ACTIONS.map((a) => (
-              <option key={a}>{a}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          What did you do, and why?
-          <textarea rows="3" value={text} onChange={(e) => setText(e.target.value)} disabled={graded} />
-        </label>
-        {!graded && (
-          <button
-            className="pt-btn"
-            disabled={text.trim().length < 10}
-            onClick={() => d({ t: 'respond', tid: t.id, sid, action, text: text.trim() })}
-          >
-            {r?.action ? 'Update response' : 'Submit response'}
-          </button>
-        )}
-        {r?.action && !graded && <small className="ok">Submitted at {when(r.at)}</small>}
-      </div>
-    </article>
-  );
-}
 
 export default function Student({ user }) {
   const [s, d] = useStore();
   const [tab, setTab] = useState('alarms');
   const [assignmentNotice, setAssignmentNotice] = useState(false);
-  const tk = s.tickets.filter((t) => groupsOf(s, user.id).some((g) => g.id === t.groupId));
   useEffect(() => subscribeToUpdates(({ type }) => {
     if (type === 'question-assigned') {
       setAssignmentNotice(true);
@@ -78,7 +28,6 @@ export default function Student({ user }) {
         .filter(Boolean),
     ),
   ];
-  const done = tk.filter((t) => s.resp[t.id + ':' + user.id]?.action).length;
   return (
     <main className="pt-main">
       <Banner
@@ -92,14 +41,12 @@ export default function Student({ user }) {
         Welcome, {user.name.split(' ')[0]}
       </Banner>
       <p className="pt-empty">
-        Alarms are live instructor assignments. Demo alarms and Diagram response use separate local practice tickets.
+        Alarms are live instructor assignments. Old browser-local practice alarms are hidden from this student view.
       </p>
       <Tabs
         tabs={[
           ['alarms', 'Alarms'],
-          ['demo', 'Demo alarms', tk.length - done || null],
           ['equip', 'Equipment status'],
-          ['sim', 'Diagram response', tk.length || null],
           ['wire', '3D wiring'],
           ['topo', 'Topology diagram'],
         ]}
@@ -116,52 +63,13 @@ export default function Student({ user }) {
         </p>
       )}
       {tab === 'alarms' && <QuestionWorkspace user={user} mode="student" />}
-      {tab === 'demo' && (
-        <div className="pt-cards">
-          <p className="pt-empty">
-            These are local practice tickets; live instructor assignments appear under Alarms.
-          </p>
-          {tk.length === 0 ? (
-            <p className="pt-empty">
-              No alarms right now. Check equipment status while you wait for your instructor.
-            </p>
-          ) : (
-            tk.map((t) => <Alarm key={t.id} t={t} sid={user.id} r={s.resp[t.id + ':' + user.id]} d={d} />)
-          )}
-        </div>
-      )}
       {tab === 'equip' && (
         <div className="pt-panel">
-          <EquipTree nodes={EQUIPMENT} tickets={tk} />
-        </div>
-      )}
-      {tab === 'sim' && (
-        <div className="pt-cards">
-          {tk.length === 0 ? (
-            <p className="pt-empty">
-              No alarm to work on yet. When your instructor launches a scenario, the diagram appears here.
-            </p>
-          ) : (
-            tk.map((t) => (
-              <section className="pt-panel" key={t.id}>
-                <h3>
-                  {t.id}: utility outage on {t.equipId}
-                </h3>
-                <SimDiagram
-                  role={s.users.find((u) => u.id === t.by)?.trainingRole}
-                  ticket={t}
-                  log={(s.acts || {})[t.id + ':' + user.id] || []}
-                  locked={s.resp[t.id + ':' + user.id]?.score != null}
-                  onTrack={(detail) => d({ t: 'log', uid: user.id, type: 'inspect', detail })}
-                  onAct={(id, note) => d({ t: 'act', tid: t.id, sid: user.id, id, note })}
-                />
-              </section>
-            ))
-          )}
+          <EquipTree nodes={EQUIPMENT} tickets={[]} />
         </div>
       )}
       {tab === 'wire' && <Wiring3D user={user} s={s} d={d} mode="student" />}
-      {tab === 'topo' && <SimulatorApp user={user} />}
+      {tab === 'topo' && <SimulatorApp user={user} showLocalTickets={false} />}
     </main>
   );
 }
