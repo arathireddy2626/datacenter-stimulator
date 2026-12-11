@@ -7,22 +7,24 @@ import { actionsFor, labelsFor, scoreTicket } from './sim';
 import Responses from './Responses';
 import ScenarioTable from './ScenarioTable';
 import { useStore } from './store';
-import { EQUIPMENT, FLAT, FAILURES, FAIL } from './data';
+import { EQUIPMENT, FLAT, FAIL } from './data';
 import { EquipTree, Pill, Tabs, when } from './ui';
 import SimulatorApp from '../simulator/SimulatorApp';
 import Wiring3D from './Wiring3D';
-import { isSimTicket, autoScore, SIM_ACTIONS } from './sim';
+import { autoScore, SIM_ACTIONS } from './sim';
 import QuestionWorkspace from './QuestionWorkspace';
 import InstructorGroups from './InstructorGroups';
 import { api, subscribeToUpdates } from './api';
 
-const getOpts = () => FLAT.filter((e) => FAILURES.some((f) => f.kind === e.kind));
 const label = (id) => FLAT.find((e) => e.id === id)?.label || id;
 
 function Scenario({ by, tk, groups, groupsLoading, groupsError, d, onLaunched }) {
-  const opts = getOpts();
+  const [equipment, setEquipment] = useState([]);
+  const [failures, setFailures] = useState([]);
+  const [catalogLoading, setCatalogLoading] = useState(true);
+  const [catalogError, setCatalogError] = useState('');
   const [draft, setDraft] = useState([]);
-  const [eq, setEq] = useState(opts[0].id);
+  const [eq, setEq] = useState('');
   const [fid, setFid] = useState('');
   const [n, setN] = useState(3);
   const [gid, setGid] = useState(groups[0]?.id || '');
@@ -31,20 +33,62 @@ function Scenario({ by, tk, groups, groupsLoading, groupsError, d, onLaunched })
   const [launchNotice, setLaunchNotice] = useState('');
   const targetGroup = groups.find((group) => group.id === gid);
   const targetStudents = targetGroup?.students || [];
+  const opts = equipment.filter((item) => failures.some((failure) => failure.kind === item.kind));
+  const selectedEquipment = opts.find((item) => item.id === eq);
+  const compatibleFailures = failures.filter((failure) => failure.kind === selectedEquipment?.kind);
+  const selectedFailure = compatibleFailures.find((failure) => failure.id === fid) || compatibleFailures[0];
+  const equipmentName = (id) => equipment.find((item) => item.id === id)?.name || id;
+  const failureById = new Map(failures.map((failure) => [failure.id, failure]));
+
+  useEffect(() => {
+    let active = true;
+    const loadCatalog = async () => {
+      setCatalogLoading(true);
+      try {
+        const [equipmentResult, failureResult] = await Promise.all([
+          api('/equipment'),
+          api('/failure-library'),
+        ]);
+        if (active) {
+          setEquipment(equipmentResult.equipment);
+          setFailures(failureResult.failures);
+          setCatalogError('');
+        }
+      } catch (error) {
+        if (active) setCatalogError(error.message);
+      } finally {
+        if (active) setCatalogLoading(false);
+      }
+    };
+    loadCatalog();
+    const unsubscribe = subscribeToUpdates(({ type }) => {
+      if (type === 'catalog') loadCatalog();
+    });
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, []);
+
   useEffect(() => {
     if (!groups.some((group) => group.id === gid)) setGid(groups[0]?.id || '');
   }, [groups, gid]);
-  const fl = FAILURES.filter((f) => f.kind === FLAT.find((e) => e.id === eq).kind);
-  const fsel = fl.find((f) => f.id === fid) ? fid : fl[0].id;
+  useEffect(() => {
+    if (!opts.some((item) => item.id === eq)) setEq(opts[0]?.id || '');
+  }, [opts, eq]);
+  useEffect(() => {
+    if (!compatibleFailures.some((failure) => failure.id === fid)) setFid(compatibleFailures[0]?.id || '');
+  }, [compatibleFailures, fid]);
   const add = () =>
-    !draft.some((x) => x.equipId === eq && x.failId === fsel) &&
-    setDraft([...draft, { equipId: eq, failId: fsel }]);
+    eq && selectedFailure &&
+    !draft.some((x) => x.equipId === eq && x.failId === selectedFailure.id) &&
+    setDraft([...draft, { equipId: eq, failId: selectedFailure.id }]);
   const randomize = () => {
     const pick = [...opts].sort(() => Math.random() - 0.5).slice(0, n);
     setDraft(
       pick.map((e) => {
-        const l = FAILURES.filter((f) => f.kind === e.kind);
-        return { equipId: e.id, failId: l[Math.floor(Math.random() * l.length)].id };
+        const compatible = failures.filter((failure) => failure.kind === e.kind);
+        return { equipId: e.id, failId: compatible[Math.floor(Math.random() * compatible.length)].id };
       }),
     );
   };
@@ -55,10 +99,15 @@ function Scenario({ by, tk, groups, groupsLoading, groupsError, d, onLaunched })
     let launched = 0;
     try {
       for (const item of draft) {
+        const failure = failureById.get(item.failId);
+        const selectedItem = equipment.find((entry) => entry.id === item.equipId);
+        if (!failure || !selectedItem) {
+          throw new Error('An equipment item or failure in this draft is no longer available. Update the draft and try again.');
+        }
         await api('/questions', {
           method: 'POST',
           body: {
-            prompt: `Alarm scenario: ${FAIL[item.failId].title} on ${label(item.equipId)}. Review the equipment diagram and explain the safe response, how you would verify recovery, and who should be notified.`,
+            prompt: `Alarm scenario: ${failure.title} on ${selectedItem.name}. Review the equipment diagram and explain the safe response, how you would verify recovery, and who should be notified.`,
             questionType: 'group',
             groupId: gid,
             equipmentId: item.equipId,
@@ -89,28 +138,31 @@ function Scenario({ by, tk, groups, groupsLoading, groupsError, d, onLaunched })
         <div className="pt-field">
           <label>
             Equipment
-            <select value={eq} onChange={(e) => setEq(e.target.value)}>
+            <select value={eq} onChange={(e) => setEq(e.target.value)} disabled={catalogLoading || !opts.length}>
               {opts.map((o) => (
                 <option key={o.id} value={o.id}>
-                  {o.label}
+                  {o.name}
                 </option>
               ))}
             </select>
           </label>
           <label>
             Failure
-            <select value={fsel} onChange={(e) => setFid(e.target.value)}>
-              {fl.map((f) => (
-                <option key={f.id} value={f.id}>
-                  {f.title}
+            <select value={selectedFailure?.id || ''} onChange={(e) => setFid(e.target.value)} disabled={catalogLoading || !compatibleFailures.length}>
+              {compatibleFailures.map((failure) => (
+                <option key={failure.id} value={failure.id}>
+                  {failure.title}
                 </option>
               ))}
             </select>
           </label>
-          <button className="pt-btn" onClick={add}>
+          <button className="pt-btn" onClick={add} disabled={!eq || !selectedFailure}>
             Add to scenario
           </button>
         </div>
+        {catalogLoading && <p className="pt-empty">Loading live equipment and failure catalog…</p>}
+        {!catalogLoading && !opts.length && !catalogError && <p className="pt-empty">No compatible equipment and failures are available.</p>}
+        {catalogError && <p className="pt-err" role="alert">{catalogError}</p>}
         <hr />
         <div className="pt-field inline">
           <label>
@@ -123,7 +175,7 @@ function Scenario({ by, tk, groups, groupsLoading, groupsError, d, onLaunched })
               onChange={(e) => setN(Math.max(1, Math.min(8, +e.target.value || 1)))}
             />
           </label>
-          <button className="pt-btn ghost" onClick={randomize}>
+          <button className="pt-btn ghost" onClick={randomize} disabled={!opts.length}>
             Generate random set
           </button>
         </div>
@@ -135,9 +187,9 @@ function Scenario({ by, tk, groups, groupsLoading, groupsError, d, onLaunched })
           {draft.map((x, i) => (
             <li key={i}>
               <span>
-                <b>{label(x.equipId)}</b> {FAIL[x.failId].title}
+                <b>{equipmentName(x.equipId)}</b> {failureById.get(x.failId)?.title || 'Unavailable failure'}
               </span>
-              <Pill s={FAIL[x.failId].sev} />
+              <Pill s={failureById.get(x.failId)?.sev || 'warning'} />
               <button className="pt-btn ghost" onClick={() => setDraft(draft.filter((_, j) => j !== i))}>
                 Remove
               </button>
@@ -174,10 +226,11 @@ function Scenario({ by, tk, groups, groupsLoading, groupsError, d, onLaunched })
             className="pt-btn ghost danger"
             disabled={!tk.length}
             onClick={() =>
-              window.confirm('Clear all live alarms and student responses?') && d({ t: 'clear', by })
+              window.confirm('Clear browser-local demo alarms and responses? MySQL instructor assignments will not be affected.') &&
+              d({ t: 'clear', by })
             }
           >
-            Clear environment ({tk.length} live)
+            Clear browser demo ({tk.length} local)
           </button>
         </div>
         {launchError && <p className="pt-err" role="alert">{launchError}</p>}
@@ -343,7 +396,7 @@ export default function Instructor({ user }) {
             d={d}
             onLaunched={() => setScenarioReload((value) => value + 1)}
           />
-          <ScenarioTable groups={myGroups} reloadKey={scenarioReload} user={user} />
+          <ScenarioTable groups={myGroups} reloadKey={scenarioReload} />
         </>
       )}
       {tab === 'questions' && <QuestionWorkspace user={user} mode="instructor" />}

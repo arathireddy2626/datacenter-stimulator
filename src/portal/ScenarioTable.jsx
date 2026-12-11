@@ -3,7 +3,7 @@ import { Pill } from './ui';
 import { api, subscribeToUpdates } from './api';
 
 // Every scenario launched to the instructor's groups, with who is handling it and who is in the group.
-export default function ScenarioTable({ groups = [], reloadKey, user }) {
+export default function ScenarioTable({ groups = [], reloadKey }) {
   const [questions, setQuestions] = useState([]);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
@@ -55,7 +55,7 @@ export default function ScenarioTable({ groups = [], reloadKey, user }) {
               <th>Equipment</th>
               <th>Failure</th>
               <th>Group</th>
-              <th>Instructors handling the group</th>
+              <th>Instructors in the group</th>
               <th>Students in the group</th>
               <th>Set up</th>
             </tr>
@@ -72,7 +72,7 @@ export default function ScenarioTable({ groups = [], reloadKey, user }) {
                     {question.failure.title} <Pill s={question.failure.severity} />
                   </td>
                   <td>{group?.name || 'Group no longer available'}</td>
-                  <td>{user?.name || 'Instructor'}</td>
+                  <td>{group?.instructors?.map((instructor) => instructor.name).join(', ') || 'No active instructors'}</td>
                   <td>{studentNames.join(', ') || (group ? 'No students assigned' : 'Group was removed')}</td>
                   <td>{new Date(question.createdAt).toLocaleString()}</td>
                 </tr>

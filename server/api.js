@@ -458,7 +458,7 @@ export function createApiRouter() {
         [req.user.id],
       );
       return res.json({
-        groups: rows.map((row) => ({ id: row.id, name: row.name, instructorIds: [], studentIds: [] })),
+        groups: rows.map((row) => ({ id: row.id, name: row.name, instructorIds: [], studentIds: [], instructors: [], students: [] })),
       });
     }
     let predicate = '';
@@ -471,14 +471,20 @@ export function createApiRouter() {
       `SELECT g.id, g.name, gm.user_id, gm.member_role, u.name AS member_name
        FROM \`groups\` g
        LEFT JOIN group_memberships gm ON gm.group_id = g.id
-       LEFT JOIN users u ON u.id = gm.user_id
+       LEFT JOIN users u ON u.id = gm.user_id AND u.active = TRUE
        ${predicate} ORDER BY g.name`,
       params,
     );
     const groups = new Map();
     for (const row of rows) {
-      if (!groups.has(row.id)) groups.set(row.id, { id: row.id, name: row.name, instructorIds: [], studentIds: [], students: [] });
-      if (row.member_role === 'instructor') groups.get(row.id).instructorIds.push(row.user_id);
+      if (!groups.has(row.id)) {
+        groups.set(row.id, { id: row.id, name: row.name, instructorIds: [], studentIds: [], instructors: [], students: [] });
+      }
+      if (!row.member_role || !row.member_name) continue;
+      if (row.member_role === 'instructor') {
+        groups.get(row.id).instructorIds.push(row.user_id);
+        groups.get(row.id).instructors.push({ id: row.user_id, name: row.member_name });
+      }
       if (row.member_role === 'student') {
         groups.get(row.id).studentIds.push(row.user_id);
         groups.get(row.id).students.push({ id: row.user_id, name: row.member_name });

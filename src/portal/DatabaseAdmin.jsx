@@ -48,6 +48,25 @@ export default function DatabaseAdmin() {
   const instructors = users.filter((user) => user.role === 'instructor' && user.active);
   const students = users.filter((user) => user.role === 'student' && user.active);
   const toggle = (values, id) => values.includes(id) ? values.filter((value) => value !== id) : [...values, id];
+  const accountNameCollisions = Object.values(users.reduce((byName, user) => {
+    const key = user.name.trim().toLowerCase();
+    if (!byName[key]) byName[key] = { name: user.name, usernames: [] };
+    byName[key].usernames.push(user.username);
+    return byName;
+  }, {})).filter((entry) => entry.usernames.length > 1);
+  const groupNameSet = new Set(groups.map((group) => group.name.trim().toLowerCase()));
+  const similarGroupNames = groups
+    .filter((group) => /^demo\s+/i.test(group.name))
+    .map((group) => {
+      const baseName = group.name.replace(/^demo\s+/i, '').trim();
+      return groupNameSet.has(baseName.toLowerCase()) ? `${baseName} / ${group.name}` : null;
+    })
+    .filter(Boolean);
+  const oldPendingRequests = requests.filter((request) =>
+    request.status === 'pending' &&
+    Date.now() - new Date(request.at).getTime() >= 30 * 24 * 60 * 60 * 1000,
+  );
+  const importedCounts = localImport.recordCounts || {};
 
   const createGroup = async (event) => {
     event.preventDefault();
@@ -220,10 +239,25 @@ export default function DatabaseAdmin() {
       <section className="pt-panel">
         <h3>Import saved browser data</h3>
         {localImport.imported ? (
-          <p className="pt-empty">
-            Local data was imported into MySQL on {new Date(localImport.importedAt).toLocaleString()}.
-            The browser copy was kept.
-          </p>
+          <>
+            <p className="pt-empty">
+              Legacy browser data was imported into MySQL on {new Date(localImport.importedAt).toLocaleString()}.
+              The browser copy was kept. Imported records are now live MySQL data and have not been removed.
+              {` Import counts: ${importedCounts.users || 0} users, ${importedCounts.groups || 0} groups, `}
+              {`${importedCounts.tickets || 0} simulator tickets, ${importedCounts.responses || 0} responses, `}
+              {`${importedCounts.accountRequests || 0} account requests.`}
+            </p>
+            {(accountNameCollisions.length > 0 || similarGroupNames.length > 0 || oldPendingRequests.length > 0) && (
+              <p className="pt-empty" role="status">
+                Review before choosing groups or processing requests:
+                {accountNameCollisions.length > 0 && ` matching account names: ${accountNameCollisions
+                  .map((entry) => `${entry.name} (${entry.usernames.join(', ')})`).join('; ')}.`}
+                {similarGroupNames.length > 0 && ` similarly named groups: ${similarGroupNames.join('; ')}.`}
+                {oldPendingRequests.length > 0 && ` ${oldPendingRequests.length} pending account requests are over 30 days old.`}
+                {' '}No records were automatically deleted.
+              </p>
+            )}
+          </>
         ) : (
           <>
             <p className="pt-empty">
@@ -281,7 +315,7 @@ export default function DatabaseAdmin() {
                   checked={newInstructorIds.includes(user.id)}
                   onChange={() => setNewInstructorIds((values) => toggle(values, user.id))}
                 />
-                {user.name}
+                {user.name} ({user.username})
               </label>
             ))}
           </fieldset>
@@ -316,7 +350,7 @@ export default function DatabaseAdmin() {
                         ? { ...group, instructorIds: toggle(group.instructorIds, user.id) }
                         : group))}
                   />
-                  {user.name}
+                  {user.name} ({user.username})
                 </label>
               ))}
             </fieldset>
@@ -332,7 +366,7 @@ export default function DatabaseAdmin() {
                         ? { ...group, studentIds: toggle(group.studentIds, user.id) }
                         : group))}
                   />
-                  {user.name}
+                  {user.name} ({user.username})
                 </label>
               ))}
             </fieldset>
@@ -350,7 +384,11 @@ export default function DatabaseAdmin() {
               <tr key={user.id}>
                 <td>{user.name}</td>
                 <td>{user.username}</td>
-                <td>{user.role}</td>
+                <td>
+                  {user.role === 'instructor'
+                    ? `Instructor${user.trainingRole ? ` (${TRAINING_ROLES[user.trainingRole]?.label || user.trainingRole})` : ''}`
+                    : user.role === 'viewer' ? 'Management viewer' : user.role}
+                </td>
                 <td>{user.active ? (user.mustChange ? 'Must change password' : 'Active') : 'Disabled'}</td>
                 <td>
                   {user.role !== 'admin' && (
